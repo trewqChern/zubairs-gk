@@ -301,6 +301,43 @@
         <div id="studyProgressBar" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
       </div>
 
+      <!-- Study Arena Active Time Tracker (counts ONLY in Cards Arena) -->
+      <div id="arenaTimerBox" class="rounded-2xl bg-slate-900 border border-slate-800 px-3.5 py-2.5 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <span class="inline-flex items-center gap-1.5 font-bold text-slate-100" title="এই সেশনে অ্যারেনায় সক্রিয় সময়">
+              <span id="arenaTimerDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              <span class="text-slate-400 font-medium">সেশন:</span>
+              <span id="arenaSessionTime" class="font-mono text-emerald-300">00:00</span>
+            </span>
+            <span class="text-slate-600 hidden sm:inline">•</span>
+            <span class="inline-flex items-center gap-1 text-slate-300" title="আজ কার্ড অ্যারেনায় মোট পড়া সময়">
+              <span class="text-slate-400">আজ:</span>
+              <span id="arenaTodayTime" class="font-mono font-semibold text-indigo-300">0m</span>
+            </span>
+            <span class="text-slate-600 hidden sm:inline">•</span>
+            <span class="inline-flex items-center gap-1 text-slate-300" title="সর্বমোট কার্ড অ্যারেনা সময়">
+              <span class="text-slate-400">মোট:</span>
+              <span id="arenaTotalTime" class="font-mono font-semibold text-slate-200">0m</span>
+            </span>
+            <span class="text-slate-600 hidden sm:inline">•</span>
+            <span id="arenaPaceText" class="text-[11px] font-semibold text-amber-300" title="আজকের অ্যারেনা গতি (কার্ড/ঘণ্টা)">⚡ —</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="btnArenaGoal" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700" title="দৈনিক টার্গেট পরিবর্তন করুন (30/60/90/120/180m)">🎯 <span id="arenaGoalLabel">60m</span></button>
+            <button type="button" id="btnArenaPomo" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700" title="২৫ মিনিটের পমোডোরো ফোকাস স্প্রিন্ট চালু/বন্ধ করুন">🍅 <span id="arenaPomoLabel">25m</span></button>
+            <button type="button" id="btnArenaPause" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700" title="টাইমার বিরতি / চালু">⏸</button>
+            <button type="button" id="btnArenaResetSession" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700" title="শুধু এই সেশনের টাইমার রিসেট করুন">↺</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="flex-1 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="arenaGoalBar" class="h-full bg-emerald-500 transition-all duration-500" style="width: 0%"></div>
+          </div>
+          <span id="arenaTimerStatus" class="text-[10px] text-slate-400 whitespace-nowrap">অ্যারেনা অ্যাক্টিভ</span>
+        </div>
+      </div>
+
       <div id="studyCardBox" class="rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-6 shadow-xl space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex flex-wrap items-center gap-1.5">
@@ -454,7 +491,7 @@
 
     <footer class="mt-10 pt-4 border-t border-slate-800/50 flex flex-col items-center gap-2 text-[11px] text-slate-500 select-none">
       <div class="flex flex-wrap items-center justify-center gap-3">
-        <span id="tierStatusLabel">DU-B 3-Tier v15 • Tier 1+2 সক্রিয়</span>
+        <span id="tierStatusLabel">DU-B 3-Tier v16 • Tier 1+2 সক্রিয়</span>
         <button type="button" id="btnOpenDeletedModal" class="hidden px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 font-semibold transition">🗑️ বাদ দেওয়া কার্ড (<span id="deletedCountFooter">0</span>)</button>
       </div>
     </footer>
@@ -656,7 +693,7 @@
         2: `⚡ Tier 1+2 টপ-৫০ (${CARDS.length.toLocaleString('en-US')} কার্ড)`,
         3: `🛡️ Tier 1+2+3 ফুল (${CARDS.length.toLocaleString('en-US')} কার্ড)`
       };
-      if (lbl) lbl.textContent = `DU-B v15 • ${tierNames[activeTier] || tierNames[2]}`;
+      if (lbl) lbl.textContent = `DU-B v16 • ${tierNames[activeTier] || tierNames[2]}`;
       if (badge) badge.textContent = tierNames[activeTier] || tierNames[2];
       document.querySelectorAll('.tier-btn').forEach(b => {
         const t = Number(b.dataset.tier);
@@ -742,9 +779,12 @@
         if (bRaw) bakkhaCache = JSON.parse(bRaw) || {};
       } catch (e) {}
       const todayStr = new Date().toISOString().slice(0, 10);
+      if (typeof state.stats.arenaSecToday !== 'number') state.stats.arenaSecToday = 0;
+      if (typeof state.stats.arenaSecTotal !== 'number') state.stats.arenaSecTotal = 0;
       if (state.stats.lastDate !== todayStr) {
         state.stats.lastDate = todayStr;
         state.stats.reviewedToday = 0;
+        state.stats.arenaSecToday = 0;
       }
     }
 
@@ -910,8 +950,10 @@
           if (data.state.stats) {
             state.stats.total = Math.max(state.stats.total || 0, data.state.stats.total || 0);
             state.stats.correct = Math.max(state.stats.correct || 0, data.state.stats.correct || 0);
+            state.stats.arenaSecTotal = Math.max(state.stats.arenaSecTotal || 0, data.state.stats.arenaSecTotal || 0);
             if (data.state.stats.lastDate === state.stats.lastDate) {
               state.stats.reviewedToday = Math.max(state.stats.reviewedToday || 0, data.state.stats.reviewedToday || 0);
+              state.stats.arenaSecToday = Math.max(state.stats.arenaSecToday || 0, data.state.stats.arenaSecToday || 0);
             }
           }
           const hadPending = Boolean(getSyncMeta().pending);
@@ -986,7 +1028,7 @@
       const next = { ...mem };
       const curS = next.s || Math.max(0.25, next.intervalDays || 0.25);
       const curD = next.d || 5;
-      const isNewInstant = (mem.reps === 0 && !mem.lastWrong && elapsedSec > 0 && elapsedSec < 2.5 && rating === 4);
+      const isNewInstant = (mem.reps === 0 && !mem.lastWrong && elapsedSec > 0 && elapsedSec <= 4.0 && rating === 4);
 
       next.lastReview = now;
       if (rating === 1) {
@@ -1016,7 +1058,7 @@
         next.due = Math.min(EXAM_END_MS, now + next.intervalDays * DAY_MS);
         next.lastWrong = false;
       } else {
-        // Easy (4) — <2.5s Instant Retire for cold-known new cards, else 2d -> 3-6d
+        // Easy (4) — <=4.0s Instant Retire for cold-known new cards, else 2d -> 3-6d
         if (isNewInstant) {
           next.reps = 2; next.s = 12; next.d = 1; next.intervalDays = 8;
           next.due = EXAM_END_MS;
@@ -1040,7 +1082,7 @@
     function formatIntervalPreview(mem, rating, now, elapsedSec) {
       if (rating === 1) return '+৪ কার্ড পর';
       const sim = computeNextSchedule(mem, rating, now, elapsedSec);
-      if (rating === 4 && mem.reps === 0 && !mem.lastWrong && elapsedSec > 0 && elapsedSec < 2.5) {
+      if (rating === 4 && mem.reps === 0 && !mem.lastWrong && elapsedSec > 0 && elapsedSec <= 4.0) {
         return '⚡ Mastered';
       }
       if (sim.due >= EXAM_END_MS) return '১৮ ডিসে (Exam)';
@@ -1092,6 +1134,8 @@
           updateStudyQueueUI();
         }
       }
+      if (tabName === 'study') { arenaTimer.lastActivity = Date.now(); arenaTimer.idle = false; renderArenaTimerUI(); }
+      else if (arenaTimer.unsavedTicks > 0) { arenaTimer.unsavedTicks = 0; saveState(); }
       if (tabName === 'plan') renderPlan();
       if (tabName === 'decks') renderDecks();
       if (tabName === 'mock') renderMockMeta();
@@ -1112,6 +1156,198 @@
         bar.style.width = pct + '%';
       }
     }
+
+
+    // === STUDY ARENA ACTIVE TIME TRACKER (STRICTLY ARENA-ONLY) ===
+    const ARENA_GOAL_KEY = 'zubair_anki_arena_goal_min';
+    const ARENA_GOALS = [30, 60, 90, 120, 180];
+    const arenaTimer = {
+      sessionSec: 0,
+      paused: false,
+      idle: false,
+      lastActivity: Date.now(),
+      pomoActive: false,
+      pomoLeftSec: 25 * 60,
+      goalMin: (() => {
+        try {
+          const g = parseInt(localStorage.getItem(ARENA_GOAL_KEY) || '60', 10);
+          return ARENA_GOALS.includes(g) ? g : 60;
+        } catch (e) { return 60; }
+      })(),
+      unsavedTicks: 0
+    };
+
+    function fmtClock(sec) {
+      sec = Math.max(0, Math.floor(sec || 0));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      const pad = n => String(n).padStart(2, '0');
+      return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+    }
+
+    function fmtCompactTime(sec) {
+      sec = Math.max(0, Math.floor(sec || 0));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      if (h > 0) return `${h}h ${m}m`;
+      if (m > 0) return `${m}m ${sec % 60}s`;
+      return `${sec}s`;
+    }
+
+    function isInActiveCardsArena() {
+      const tab = document.getElementById('tab-study');
+      const doneBox = document.getElementById('studyDoneBox');
+      if (!tab || tab.classList.contains('hidden')) return false;
+      if (doneBox && !doneBox.classList.contains('hidden')) return false;
+      if (document.visibilityState !== 'visible') return false;
+      return true;
+    }
+
+    function renderArenaTimerUI() {
+      const sEl = document.getElementById('arenaSessionTime');
+      const tEl = document.getElementById('arenaTodayTime');
+      const totEl = document.getElementById('arenaTotalTime');
+      const pEl = document.getElementById('arenaPaceText');
+      const gLbl = document.getElementById('arenaGoalLabel');
+      const gBar = document.getElementById('arenaGoalBar');
+      const dot = document.getElementById('arenaTimerDot');
+      const stEl = document.getElementById('arenaTimerStatus');
+      const pauseBtn = document.getElementById('btnArenaPause');
+      const pomoLbl = document.getElementById('arenaPomoLabel');
+      const pomoBtn = document.getElementById('btnArenaPomo');
+      if (!sEl) return;
+
+      const todaySec = state.stats.arenaSecToday || 0;
+      const totalSec = state.stats.arenaSecTotal || 0;
+      sEl.textContent = fmtClock(arenaTimer.sessionSec);
+      tEl.textContent = fmtCompactTime(todaySec);
+      totEl.textContent = fmtCompactTime(totalSec);
+
+      const revToday = state.stats.reviewedToday || 0;
+      if (revToday > 0 && todaySec >= 10) {
+        const cph = Math.round((revToday / todaySec) * 3600);
+        const avgS = (todaySec / revToday).toFixed(1);
+        pEl.textContent = `⚡ ${cph}/ঘণ্টা (${avgS}s/কার্ড)`;
+      } else {
+        pEl.textContent = '⚡ প্রস্তুত';
+      }
+
+      gLbl.textContent = `${arenaTimer.goalMin}m`;
+      const pct = Math.min(100, Math.round((todaySec / (arenaTimer.goalMin * 60)) * 100));
+      gBar.style.width = pct + '%';
+
+      const active = isInActiveCardsArena() && !arenaTimer.paused && !arenaTimer.idle;
+      if (dot) {
+        dot.className = 'w-2 h-2 rounded-full ' + (active ? 'bg-emerald-400' : (arenaTimer.paused ? 'bg-amber-400' : 'bg-slate-500'));
+      }
+      if (stEl) {
+        if (arenaTimer.paused) stEl.textContent = `বিরতি (${pct}% টার্গেট)`;
+        else if (arenaTimer.idle) stEl.textContent = `অটো-পজ (নিষ্ক্রিয়) • ${pct}%`;
+        else if (pct >= 100) stEl.textContent = `🎉 আজকের ${arenaTimer.goalMin}m টার্গেট সম্পন্ন!`;
+        else stEl.textContent = `অ্যারেনা অ্যাক্টিভ • ${pct}% টার্গেট`;
+      }
+      if (pauseBtn) pauseBtn.textContent = arenaTimer.paused ? '▶' : '⏸';
+      if (pomoLbl) pomoLbl.textContent = arenaTimer.pomoActive ? fmtClock(arenaTimer.pomoLeftSec) : '25m';
+      if (pomoBtn) {
+        pomoBtn.className = 'px-2 py-1 rounded-lg text-[11px] font-semibold border ' + (
+          arenaTimer.pomoActive
+            ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+            : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+        );
+      }
+    }
+
+    function markArenaActivity() {
+      arenaTimer.lastActivity = Date.now();
+      if (arenaTimer.idle) {
+        arenaTimer.idle = false;
+        renderArenaTimerUI();
+      }
+    }
+
+    ['pointerdown', 'keydown', 'touchstart'].forEach(ev => {
+      document.addEventListener(ev, markArenaActivity, { passive: true });
+    });
+
+    setInterval(() => {
+      if (!isInActiveCardsArena()) {
+        if (arenaTimer.unsavedTicks > 0) {
+          arenaTimer.unsavedTicks = 0;
+          saveState();
+        }
+        return;
+      }
+      if (arenaTimer.paused) {
+        renderArenaTimerUI();
+        return;
+      }
+      // Auto-pause if no interaction for 90 seconds so desk-idle time never counts
+      if (Date.now() - arenaTimer.lastActivity > 90000) {
+        if (!arenaTimer.idle) {
+          arenaTimer.idle = true;
+          if (arenaTimer.unsavedTicks > 0) { arenaTimer.unsavedTicks = 0; saveState(); }
+          renderArenaTimerUI();
+        }
+        return;
+      }
+      arenaTimer.idle = false;
+      const todayStr = new Date().toISOString().slice(0, 10);
+      if (state.stats.lastDate !== todayStr) {
+        state.stats.lastDate = todayStr;
+        state.stats.reviewedToday = 0;
+        state.stats.arenaSecToday = 0;
+      }
+      arenaTimer.sessionSec += 1;
+      state.stats.arenaSecToday = (state.stats.arenaSecToday || 0) + 1;
+      state.stats.arenaSecTotal = (state.stats.arenaSecTotal || 0) + 1;
+      arenaTimer.unsavedTicks += 1;
+      if (arenaTimer.pomoActive) {
+        arenaTimer.pomoLeftSec -= 1;
+        if (arenaTimer.pomoLeftSec <= 0) {
+          arenaTimer.pomoActive = false;
+          arenaTimer.pomoLeftSec = 25 * 60;
+          showToast('🍅 ২৫ মিনিটের স্প্রিন্ট শেষ! ৫ মিনিট বিশ্রাম নিন');
+        }
+      }
+      if (arenaTimer.unsavedTicks >= 15) {
+        arenaTimer.unsavedTicks = 0;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      }
+      renderArenaTimerUI();
+    }, 1000);
+
+    document.getElementById('btnArenaPause')?.addEventListener('click', () => {
+      arenaTimer.paused = !arenaTimer.paused;
+      if (!arenaTimer.paused) arenaTimer.lastActivity = Date.now();
+      else if (arenaTimer.unsavedTicks > 0) { arenaTimer.unsavedTicks = 0; saveState(); }
+      renderArenaTimerUI();
+    });
+
+    document.getElementById('btnArenaResetSession')?.addEventListener('click', () => {
+      arenaTimer.sessionSec = 0;
+      arenaTimer.lastActivity = Date.now();
+      renderArenaTimerUI();
+      showToast('⏱️ সেশন টাইমার রিসেট হয়েছে (আজকের মোট সময় নিরাপদ আছে)');
+    });
+
+    document.getElementById('btnArenaGoal')?.addEventListener('click', () => {
+      const idx = ARENA_GOALS.indexOf(arenaTimer.goalMin);
+      arenaTimer.goalMin = ARENA_GOALS[(idx + 1) % ARENA_GOALS.length];
+      try { localStorage.setItem(ARENA_GOAL_KEY, String(arenaTimer.goalMin)); } catch (e) {}
+      renderArenaTimerUI();
+    });
+
+    document.getElementById('btnArenaPomo')?.addEventListener('click', () => {
+      arenaTimer.pomoActive = !arenaTimer.pomoActive;
+      if (arenaTimer.pomoActive) {
+        arenaTimer.pomoLeftSec = 25 * 60;
+        arenaTimer.paused = false;
+        arenaTimer.lastActivity = Date.now();
+        showToast('🍅 ২৫ মিনিটের পমোডোরো ফোকাস শুরু!');
+      }
+      renderArenaTimerUI();
+    });
 
     function startStudySession(title, cardIndices, opts) {
       const seenIdx = new Set();
@@ -1279,7 +1515,7 @@
       });
       const fb = document.getElementById('answerFeedbackMsg');
       if (isCorrect) {
-        if (prevMem.reps === 0 && !prevMem.lastWrong && elapsedSec < 2.5) {
+        if (prevMem.reps === 0 && !prevMem.lastWrong && elapsedSec <= 4.0) {
           fb.textContent = `⚡ ${elapsedSec.toFixed(1)}s ইনস্ট্যান্ট রিকল! Space বা Easy (4) চাপলে সরাসরি Mastered হবে`;
           fb.className = 'text-xs sm:text-sm font-semibold text-sky-400';
           session.suggestedRate = 4;
@@ -1518,8 +1754,8 @@
       state.cards[id] = nextMem;
       saveState();
 
-      if (prevMem.reps === 0 && !prevMem.lastWrong && session.lastElapsedSec > 0 && session.lastElapsedSec < 2.5 && rating === 4) {
-        showToast('⚡ <2.5s ইনস্ট্যান্ট মাস্টার্ড!');
+      if (prevMem.reps === 0 && !prevMem.lastWrong && session.lastElapsedSec > 0 && session.lastElapsedSec <= 4.0 && rating === 4) {
+        showToast('⚡ ≤4s ইনস্ট্যান্ট মাস্টার্ড!');
       }
 
       if (rating === 1) {
