@@ -349,7 +349,7 @@
 
     <footer class="mt-10 pt-4 border-t border-slate-800/50 flex flex-col items-center gap-2 text-[11px] text-slate-500 select-none">
       <div class="flex flex-wrap items-center justify-center gap-3">
-        <span id="tierStatusLabel">DU-B 3-Tier v13 • Tier 1+2 সক্রিয়</span>
+        <span id="tierStatusLabel">DU-B 3-Tier v14 • Tier 1+2 সক্রিয়</span>
         <button type="button" id="btnOpenDeletedModal" class="hidden px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 font-semibold transition">🗑️ বাদ দেওয়া কার্ড (<span id="deletedCountFooter">0</span>)</button>
       </div>
     </footer>
@@ -551,7 +551,7 @@
         2: `⚡ Tier 1+2 টপ-৫০ (${CARDS.length.toLocaleString('en-US')} কার্ড)`,
         3: `🛡️ Tier 1+2+3 ফুল (${CARDS.length.toLocaleString('en-US')} কার্ড)`
       };
-      if (lbl) lbl.textContent = `DU-B v13 • ${tierNames[activeTier] || tierNames[2]}`;
+      if (lbl) lbl.textContent = `DU-B v14 • ${tierNames[activeTier] || tierNames[2]}`;
       if (badge) badge.textContent = tierNames[activeTier] || tierNames[2];
       document.querySelectorAll('.tier-btn').forEach(b => {
         const t = Number(b.dataset.tier);
@@ -744,7 +744,7 @@
         return;
       }
       clearTimeout(syncTimer);
-      syncTimer = setTimeout(() => pushCloudSync(false), 1200);
+      syncTimer = setTimeout(() => pushCloudSync(true), 1200);
     }
 
     async function pushCloudSync(silent, forceReplace) {
