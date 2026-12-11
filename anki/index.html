@@ -242,6 +242,7 @@
           <button type="button" data-mock="past" class="mock-start-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 hover:bg-amber-400 text-slate-950">পরীক্ষায় আসা মক (৩০টি)</button>
           <button type="button" data-mock="p1" class="mock-start-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-700 text-slate-200">বাংলাদেশ অংশ (৩০টি)</button>
           <button type="button" data-mock="p2" class="mock-start-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-700 text-slate-200">আন্তর্জাতিক অংশ (৩০টি)</button>
+          <button type="button" data-mock="p3" class="mock-start-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30">🔥 সাম্প্রতিক ২০২৬ (৩০টি)</button>
           <button type="button" data-mock="mistakes" class="mock-start-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-600/80 hover:bg-rose-500 text-white">ভুল ব্যাংক মক</button>
         </div>
 
@@ -285,7 +286,7 @@
 
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h3 class="text-sm sm:text-base font-bold text-white">🔍 ৬,৭৬৫টি MCQ সার্চ করুন</h3>
+          <h3 id="searchHeading" class="text-sm sm:text-base font-bold text-white">🔍 MCQ সার্চ করুন</h3>
           <input type="text" id="searchInput" placeholder="যেমন: সংবিধান, ম্যানিলা, মুক্তিযুদ্ধ, 36 BCS..." class="w-full sm:w-80 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
         </div>
         <div id="searchResults" class="space-y-2 max-h-80 overflow-y-auto text-xs"></div>
@@ -342,6 +343,22 @@
 
     function applyTierFilter() {
       CARDS = ALL_CARDS.filter(c => (c[10] || 2) <= activeTier);
+      // Prevent stale index crashes if an active session or mock was running
+      if (typeof session !== 'undefined' && session) {
+        session.queue = [];
+        session.currentCardIdx = null;
+        session.undoStack = [];
+      }
+      if (typeof mockSession !== 'undefined' && mockSession && mockSession.timer) {
+        clearInterval(mockSession.timer);
+        mockSession.timer = null;
+        mockSession.cards = [];
+        document.getElementById('mockTimerPill')?.classList.add('hidden');
+        document.getElementById('mockActiveBox')?.classList.add('hidden');
+        document.getElementById('mockSetupBox')?.classList.remove('hidden');
+      }
+      const sh = document.getElementById('searchHeading');
+      if (sh) sh.textContent = `🔍 ${CARDS.length.toLocaleString('en-US')}টি MCQ সার্চ করুন`;
       const lbl = document.getElementById('tierStatusLabel');
       const btn = document.getElementById('btnToggleTier3');
       if (lbl) {
@@ -425,6 +442,7 @@
     const SYNC_META_KEY = 'zubair_anki_sync_meta';
     let syncTimer = null;
     let isSyncing = false;
+    let syncQueued = false;
 
     function normalizePhone(raw) {
       if (!raw) return '';
@@ -505,9 +523,13 @@
       syncTimer = setTimeout(() => pushCloudSync(false), 1200);
     }
 
-    async function pushCloudSync(silent) {
+    async function pushCloudSync(silent, forceReplace) {
       const phone = getLinkedPhone();
-      if (!phone || !navigator.onLine || isSyncing) return;
+      if (!phone || !navigator.onLine) return;
+      if (isSyncing) {
+        syncQueued = true;
+        return;
+      }
       isSyncing = true;
       updateSyncUI('Syncing...', 'syncing');
       try {
@@ -516,21 +538,25 @@
         const res = await fetch('/api/sync', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ phone, state, tier: activeTier, updatedAt })
+          body: JSON.stringify({ phone, state, tier: activeTier, updatedAt, forceReplace: Boolean(forceReplace) })
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
-        if (data && data.mergedState && data.mergedState.cards) {
+        if (!forceReplace && data && data.mergedState && data.mergedState.cards) {
           state.cards = mergeCardStates(state.cards, data.mergedState.cards);
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
         }
-        saveSyncMeta({ pending: false, lastSyncedAt: Date.now(), localUpdatedAt: updatedAt });
+        saveSyncMeta({ pending: false, lastSyncedAt: Date.now(), localUpdatedAt: updatedAt, dismissed: true });
         updateSyncUI('Synced', 'ok');
         if (!silent) showToast('☁️ ক্লাউড সিঙ্ক সম্পন্ন!');
       } catch (e) {
         updateSyncUI('Offline', 'offline');
       } finally {
         isSyncing = false;
+        if (syncQueued) {
+          syncQueued = false;
+          scheduleCloudSync();
+        }
       }
     }
 
@@ -1182,6 +1208,7 @@
         else if (mode === 'past' && c[7]) pool.push(i);
         else if (mode === 'p1' && DECKS[c[1]].part === 1) pool.push(i);
         else if (mode === 'p2' && DECKS[c[1]].part === 2) pool.push(i);
+        else if (mode === 'p3' && DECKS[c[1]].part === 3) pool.push(i);
         else if (mode === 'mistakes') {
           const m = state.cards[c[0]];
           if (m && (m.lastWrong || m.lapses >= 1)) pool.push(i);
@@ -1267,6 +1294,7 @@
         }
       });
       saveState();
+      renderPlan();
       renderMockMeta();
 
       const score = (right - wrong * 0.25).toFixed(2);
@@ -1399,7 +1427,7 @@
           } else if (parsed && parsed.cards) {
             state = parsed;
           }
-          saveState(); saveBakkhaCache(); renderPlan(); renderMockMeta();
+          saveState(); saveBakkhaCache(); renderPlan(); renderDecks(); renderMockMeta(); e.target.value = "";
           showToast('প্রোগ্রেস সফলভাবে রিস্টোর হয়েছে!');
         } catch (err) { showToast('সঠিক JSON ফাইল নয়!'); }
       };
@@ -1408,24 +1436,43 @@
     document.getElementById('btnOpenResetModal').addEventListener('click', () => document.getElementById('resetModal').classList.remove('hidden'));
     document.getElementById('btnCloseResetModal').addEventListener('click', () => document.getElementById('resetModal').classList.add('hidden'));
     document.getElementById('btnConfirmReset').addEventListener('click', () => {
-      state = { cards: {}, stats: { reviewedToday: 0, lastDate: new Date().toISOString().slice(0,10), correct: 0, total: 0 } };
-      saveState();
+      state = { cards: {}, stats: { reviewedToday: 0, lastDate: new Date().toISOString().slice(0,10), correct: 0, total: 0 }, updatedAt: Date.now() };
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      clearTimeout(syncTimer);
+      pushCloudSync(true, true);
       document.getElementById('resetModal').classList.add('hidden');
-      renderPlan(); renderMockMeta();
+      renderPlan(); renderDecks(); renderMockMeta();
       showToast('সব প্রোগ্রেস রিসেট হয়েছে');
     });
 
-    document.getElementById('themeToggleBtn').addEventListener('click', () => {
-      const html = document.documentElement;
-      const isDark = html.classList.toggle('dark');
+    function applyTheme(isDark) {
+      document.documentElement.classList.toggle('dark', isDark);
       document.body.classList.toggle('bg-slate-950', isDark);
       document.body.classList.toggle('text-slate-100', isDark);
       document.body.classList.toggle('bg-slate-50', !isDark);
       document.body.classList.toggle('text-slate-900', !isDark);
       document.getElementById('themeToggleBtn').textContent = isDark ? '☀️' : '🌙';
+    }
+    try {
+      const savedTheme = localStorage.getItem('zubair_anki_theme');
+      if (savedTheme === 'light') applyTheme(false);
+    } catch (e) {}
+    document.getElementById('themeToggleBtn').addEventListener('click', () => {
+      const isDark = !document.documentElement.classList.contains('dark');
+      applyTheme(isDark);
+      try { localStorage.setItem('zubair_anki_theme', isDark ? 'dark' : 'light'); } catch (e) {}
     });
 
     document.addEventListener('keydown', (e) => {
+      const anyModalOpen = ['syncModal', 'aiKeyModal', 'resetModal'].some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      });
+      if (e.key === 'Escape' && anyModalOpen) {
+        ['syncModal', 'aiKeyModal', 'resetModal'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+        return;
+      }
+      if (anyModalOpen) return;
       if (document.getElementById('tab-study').classList.contains('hidden')) return;
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
       if (['1', '2', '3', '4'].includes(e.key)) {
@@ -1459,6 +1506,7 @@
         activeTier = activeTier === 2 ? 3 : 2;
         localStorage.setItem('zubair_anki_tier', String(activeTier));
         applyTierFilter();
+        if (!document.getElementById('tab-study').classList.contains('hidden')) switchTab('plan');
         scheduleCloudSync();
         renderPlan();
         renderDecks();
@@ -1478,7 +1526,12 @@
         syncModal.classList.remove('hidden');
       };
       document.getElementById('btnOpenSync')?.addEventListener('click', openSyncModal);
-      document.getElementById('btnCloseSyncModal')?.addEventListener('click', () => syncModal.classList.add('hidden'));
+      const closeSyncModal = () => {
+        const meta = getSyncMeta(); meta.dismissed = true; saveSyncMeta(meta);
+        syncModal.classList.add('hidden');
+      };
+      document.getElementById('btnCloseSyncModal')?.addEventListener('click', closeSyncModal);
+      syncModal?.addEventListener('click', (e) => { if (e.target === syncModal) closeSyncModal(); });
       document.getElementById('btnSkipSync')?.addEventListener('click', () => {
         const meta = getSyncMeta(); meta.dismissed = true; saveSyncMeta(meta);
         syncModal.classList.add('hidden');
