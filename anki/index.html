@@ -28,6 +28,32 @@
     @keyframes blink { to { visibility: hidden; } }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.35); border-radius: 9999px; }
+    :root { --fs: 1; }
+    html[data-font="1"] { --fs: 1.15; }
+    html[data-font="2"] { --fs: 1.30; }
+    html[data-font="3"] { --fs: 1.48; }
+    html[data-font="4"] { --fs: 1.68; }
+    html[data-font]:not([data-font="0"]) #cardQuestion { font-size: calc(1.15rem * var(--fs)) !important; line-height: 1.65 !important; }
+    html[data-font]:not([data-font="0"]) #cardOptions .opt-btn { font-size: calc(0.95rem * var(--fs)) !important; line-height: 1.55 !important; }
+    html[data-font]:not([data-font="0"]) #answerFeedbackMsg,
+    html[data-font]:not([data-font="0"]) #cardExpText,
+    html[data-font]:not([data-font="0"]) #bakkhaStreamText { font-size: calc(0.9rem * var(--fs)) !important; line-height: 1.65 !important; }
+    html[data-font]:not([data-font="0"]) #cardFunText,
+    html[data-font]:not([data-font="0"]) #prevWrongHint { font-size: calc(0.84rem * var(--fs)) !important; line-height: 1.55 !important; }
+    html[data-font]:not([data-font="0"]) #mockQuestionsList,
+    html[data-font]:not([data-font="0"]) #mockQuestionsList .text-xs,
+    html[data-font]:not([data-font="0"]) #mockQuestionsList .text-sm,
+    html[data-font]:not([data-font="0"]) #mockQuestionsList .text-base,
+    html[data-font]:not([data-font="0"]) #mockResultBox .text-xs,
+    html[data-font]:not([data-font="0"]) #mockResultBox .text-sm,
+    html[data-font]:not([data-font="0"]) #searchResults .text-xs,
+    html[data-font]:not([data-font="0"]) #searchResults .text-sm,
+    html[data-font]:not([data-font="0"]) #deletedCardsList .text-xs,
+    html[data-font]:not([data-font="0"]) #deletedCardsList .text-sm { font-size: calc(0.88rem * var(--fs)) !important; line-height: 1.55 !important; }
+    html[data-font]:not([data-font="0"]) #deckGrid h4,
+    html[data-font]:not([data-font="0"]) #dayPlanGrid h4 { font-size: calc(0.95rem * var(--fs)) !important; }
+    html[data-font]:not([data-font="0"]) #deckGrid p,
+    html[data-font]:not([data-font="0"]) #dayPlanGrid p { font-size: calc(0.82rem * var(--fs)) !important; }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-indigo-500/30">
@@ -45,6 +71,10 @@
         <span id="globalStreakPill" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">0/3,583 Mastered</span>
         <button id="btnOpenSync" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 flex items-center gap-1" title="ফোন নাম্বার হাইব্রিড সিঙ্ক">📱 <span id="syncPillText">Sync</span></button>
         <button id="btnOpenAiKey" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700" title="Gemini AI Key">🔑 AI</button>
+        <div class="inline-flex items-center rounded-lg border border-slate-700 bg-slate-800 overflow-hidden" title="ফন্ট সাইজ ছোট/বড় করুন (- / +)">
+          <button id="btnFontDec" type="button" class="px-2 py-1.5 text-xs font-bold text-slate-300 hover:bg-slate-700 disabled:opacity-35 transition" title="ফন্ট ছোট করুন (-)">A−</button>
+          <button id="btnFontInc" type="button" class="px-2 py-1.5 text-xs font-bold text-slate-100 hover:bg-slate-700 border-l border-slate-700 disabled:opacity-35 transition" title="ফন্ট বড় করুন (+)">A+</button>
+        </div>
         <button id="themeToggleBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700" title="Toggle Theme">☀️</button>
       </div>
     </div>
@@ -319,7 +349,7 @@
 
     <footer class="mt-10 pt-4 border-t border-slate-800/50 flex flex-col items-center gap-2 text-[11px] text-slate-500 select-none">
       <div class="flex flex-wrap items-center justify-center gap-3">
-        <span id="tierStatusLabel">DU-B 3-Tier v9 • Tier 1+2 সক্রিয়</span>
+        <span id="tierStatusLabel">DU-B 3-Tier v10 • Tier 1+2 সক্রিয়</span>
         <button type="button" id="btnOpenDeletedModal" class="hidden px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 font-semibold transition">🗑️ বাদ দেওয়া কার্ড (<span id="deletedCountFooter">0</span>)</button>
       </div>
     </footer>
@@ -427,7 +457,7 @@
         2: `⚡ Tier 1+2 টপ-৫০ (${CARDS.length.toLocaleString('en-US')} কার্ড)`,
         3: `🛡️ Tier 1+2+3 ফুল (${CARDS.length.toLocaleString('en-US')} কার্ড)`
       };
-      if (lbl) lbl.textContent = `DU-B v9 • ${tierNames[activeTier] || tierNames[2]}`;
+      if (lbl) lbl.textContent = `DU-B v10 • ${tierNames[activeTier] || tierNames[2]}`;
       if (badge) badge.textContent = tierNames[activeTier] || tierNames[2];
       document.querySelectorAll('.tier-btn').forEach(b => {
         const t = Number(b.dataset.tier);
@@ -1877,6 +1907,30 @@
       try { localStorage.setItem('zubair_anki_theme', isDark ? 'dark' : 'light'); } catch (e) {}
     });
 
+    const FONT_LABELS = ['100% (স্বাভাবিক)', '115% (বড়)', '130% (আরও বড়)', '148% (এক্সট্রা বড়)', '168% (বিশাল)'];
+    let fontLevel = 0;
+    function applyFontLevel(lvl, announce = false) {
+      fontLevel = Math.max(0, Math.min(FONT_LABELS.length - 1, Number(lvl) || 0));
+      document.documentElement.dataset.font = String(fontLevel);
+      const decBtn = document.getElementById('btnFontDec');
+      const incBtn = document.getElementById('btnFontInc');
+      if (decBtn) decBtn.disabled = fontLevel <= 0;
+      if (incBtn) {
+        incBtn.disabled = fontLevel >= FONT_LABELS.length - 1;
+        incBtn.classList.toggle('text-indigo-300', fontLevel > 0);
+        incBtn.classList.toggle('bg-indigo-500/15', fontLevel > 0);
+        incBtn.title = `ফন্ট বড় করুন (+) • বর্তমান: ${FONT_LABELS[fontLevel]}`;
+      }
+      try { localStorage.setItem('zubair_anki_font_level', String(fontLevel)); } catch (e) {}
+      if (announce) showToast(`ফন্ট সাইজ: ${FONT_LABELS[fontLevel]}`);
+    }
+    try {
+      const savedFont = parseInt(localStorage.getItem('zubair_anki_font_level') || '0', 10);
+      applyFontLevel(isNaN(savedFont) ? 0 : savedFont, false);
+    } catch (e) { applyFontLevel(0, false); }
+    document.getElementById('btnFontDec').addEventListener('click', () => applyFontLevel(fontLevel - 1, true));
+    document.getElementById('btnFontInc').addEventListener('click', () => applyFontLevel(fontLevel + 1, true));
+
     document.addEventListener('keydown', (e) => {
       const anyModalOpen = ['syncModal', 'aiKeyModal', 'resetModal', 'deletedModal'].some(id => {
         const el = document.getElementById(id);
@@ -1887,8 +1941,17 @@
         return;
       }
       if (anyModalOpen) return;
-      if (document.getElementById('tab-study').classList.contains('hidden')) return;
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        applyFontLevel(fontLevel + 1, true);
+        return;
+      } else if (e.key === '-') {
+        e.preventDefault();
+        applyFontLevel(fontLevel - 1, true);
+        return;
+      }
+      if (document.getElementById('tab-study').classList.contains('hidden')) return;
       if ((e.key === ' ' || e.key === 'Enter') && !session.answered && !session.blindRevealed) {
         e.preventDefault();
         revealBlindOptions();
