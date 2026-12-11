@@ -54,6 +54,111 @@
     html[data-font]:not([data-font="0"]) #dayPlanGrid h4 { font-size: calc(0.95rem * var(--fs)) !important; }
     html[data-font]:not([data-font="0"]) #deckGrid p,
     html[data-font]:not([data-font="0"]) #dayPlanGrid p { font-size: calc(0.82rem * var(--fs)) !important; }
+
+    /* === WARM EYE-CARE NIGHT MODE (Low Blue Light, Zero Pure-White Glare) === */
+    html.dark { color-scheme: dark; }
+    html.dark body,
+    html.dark .bg-slate-950 { background-color: #151513 !important; }
+    html.dark .bg-slate-950\/90 { background-color: rgba(21, 21, 19, 0.94) !important; }
+    html.dark .bg-slate-950\/80 { background-color: rgba(21, 21, 19, 0.86) !important; }
+    html.dark .bg-slate-900 { background-color: #1e1d1a !important; }
+    html.dark .bg-slate-900\/90 { background-color: rgba(30, 29, 26, 0.92) !important; }
+    html.dark .bg-slate-900\/80 { background-color: rgba(30, 29, 26, 0.84) !important; }
+    html.dark .bg-slate-800 { background-color: #272621 !important; }
+    html.dark .bg-slate-800\/80 { background-color: rgba(39, 38, 33, 0.85) !important; }
+    html.dark .bg-slate-800\/60 { background-color: rgba(39, 38, 33, 0.68) !important; }
+    html.dark .bg-slate-800\/50 { background-color: rgba(39, 38, 33, 0.56) !important; }
+    html.dark .hover\:bg-slate-800:hover { background-color: #2c2a24 !important; }
+    html.dark .bg-slate-700,
+    html.dark .hover\:bg-slate-700:hover { background-color: #34322b !important; }
+    html.dark .border-slate-800,
+    html.dark .border-slate-800\/80 { border-color: #2e2c26 !important; }
+    html.dark .border-slate-700 { border-color: #3a3830 !important; }
+    html.dark .border-slate-600 { border-color: #49463d !important; }
+
+    /* Soft warm cream-paper text instead of harsh pure white (#fff) */
+    html.dark body,
+    html.dark .text-white,
+    html.dark .text-slate-100 { color: #e2ddd2 !important; }
+    html.dark .text-slate-200 { color: #d5d0c4 !important; }
+    html.dark .text-slate-300 { color: #beb8ab !important; }
+    html.dark .text-slate-400 { color: #9b9587 !important; }
+    html.dark .text-slate-500 { color: #7e796d !important; }
+
+    /* Gently desaturated accents to eliminate night halation */
+    html.dark .bg-indigo-600 { background-color: #4f5bb8 !important; color: #f2efe8 !important; }
+    html.dark .hover\:bg-indigo-500:hover,
+    html.dark .bg-indigo-500 { background-color: #5b67c4 !important; }
+    html.dark .text-indigo-300,
+    html.dark .text-indigo-400 { color: #a7b2e8 !important; }
+    html.dark .border-indigo-500,
+    html.dark .border-indigo-500\/30 { border-color: rgba(135, 149, 224, 0.35) !important; }
+    html.dark .bg-indigo-500\/20 { background-color: rgba(111, 125, 209, 0.16) !important; }
+
+    html.dark .bg-emerald-600 { background-color: #2f8262 !important; color: #f2efe8 !important; }
+    html.dark .hover\:bg-emerald-500:hover,
+    html.dark .bg-emerald-500 { background-color: #389470 !important; }
+    html.dark .bg-emerald-500\/15 { background-color: rgba(74, 168, 128, 0.14) !important; }
+    html.dark .bg-emerald-500\/10 { background-color: rgba(74, 168, 128, 0.10) !important; }
+    html.dark .text-emerald-300,
+    html.dark .text-emerald-400 { color: #84cca7 !important; }
+    html.dark .border-emerald-500\/30,
+    html.dark .border-emerald-500\/25 { border-color: rgba(112, 191, 152, 0.28) !important; }
+
+    html.dark .text-amber-300,
+    html.dark .text-amber-400 { color: #e0ba72 !important; }
+    html.dark .bg-amber-500\/20,
+    html.dark .bg-amber-500\/15 { background-color: rgba(217, 169, 89, 0.14) !important; }
+    html.dark .bg-amber-500\/10 { background-color: rgba(217, 169, 89, 0.09) !important; }
+    html.dark .border-amber-500\/30 { border-color: rgba(217, 169, 89, 0.28) !important; }
+
+    html.dark .bg-rose-600 { background-color: #b04a58 !important; color: #f2efe8 !important; }
+    html.dark .bg-rose-500 { background-color: #bf5664 !important; }
+    html.dark .bg-rose-500\/20,
+    html.dark .bg-rose-500\/15 { background-color: rgba(210, 102, 117, 0.15) !important; }
+    html.dark .bg-rose-500\/10 { background-color: rgba(210, 102, 117, 0.09) !important; }
+    html.dark .text-rose-300,
+    html.dark .text-rose-400 { color: #e296a0 !important; }
+    html.dark .border-rose-500\/30 { border-color: rgba(210, 102, 117, 0.30) !important; }
+
+    html.dark #cardQuestion { line-height: 1.65; letter-spacing: 0.005em; }
+    html.dark #cardOptions .opt-btn { line-height: 1.55; }
+    html.dark ::-webkit-scrollbar-thumb { background: rgba(182, 175, 160, 0.28); }
+
+    /* === WARM PAPER LIGHT MODE (when user toggles ☀️ -> 🌙) === */
+    html:not(.dark) body,
+    html:not(.dark) .bg-slate-950 { background-color: #f4f1ea !important; color: #262420 !important; }
+    html:not(.dark) .bg-slate-950\/90 { background-color: rgba(244, 241, 234, 0.94) !important; }
+    html:not(.dark) .bg-slate-900,
+    html:not(.dark) .bg-slate-900\/90,
+    html:not(.dark) .bg-slate-900\/80 { background-color: #fcfaf5 !important; }
+    html:not(.dark) .bg-slate-800,
+    html:not(.dark) .bg-slate-800\/80,
+    html:not(.dark) .bg-slate-800\/60,
+    html:not(.dark) .bg-slate-800\/50 { background-color: #ece7dc !important; }
+    html:not(.dark) .bg-slate-700,
+    html:not(.dark) .hover\:bg-slate-700:hover,
+    html:not(.dark) .hover\:bg-slate-800:hover { background-color: #e2dccf !important; }
+    html:not(.dark) .border-slate-800,
+    html:not(.dark) .border-slate-800\/80,
+    html:not(.dark) .border-slate-700 { border-color: #dad3c5 !important; }
+    html:not(.dark) .text-white,
+    html:not(.dark) .text-slate-100,
+    html:not(.dark) .text-slate-200 { color: #262420 !important; }
+    html:not(.dark) .text-slate-300 { color: #433f38 !important; }
+    html:not(.dark) .text-slate-400,
+    html:not(.dark) .text-slate-500 { color: #6a645a !important; }
+    html:not(.dark) .bg-indigo-600,
+    html:not(.dark) .bg-emerald-600,
+    html:not(.dark) .bg-rose-600 { color: #ffffff !important; }
+    html:not(.dark) .text-emerald-300,
+    html:not(.dark) .text-emerald-400 { color: #166534 !important; }
+    html:not(.dark) .text-indigo-300,
+    html:not(.dark) .text-indigo-400 { color: #3730a3 !important; }
+    html:not(.dark) .text-amber-300,
+    html:not(.dark) .text-amber-400 { color: #92400e !important; }
+    html:not(.dark) .text-rose-300,
+    html:not(.dark) .text-rose-400 { color: #9f1239 !important; }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-indigo-500/30">
@@ -69,7 +174,7 @@
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <span id="globalStreakPill" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">0/3,583 Mastered</span>
-        <button id="btnOpenSync" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 flex items-center gap-1" title="ফোন নাম্বার হাইব্রিড সিঙ্ক">📱 <span id="syncPillText">Sync</span></button>
+        <button id="btnOpenSync" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 flex items-center gap-1 whitespace-nowrap" title="ফোন নাম্বার হাইব্রিড সিঙ্ক">📱 <span id="syncPillText">Synced</span></button>
         <button id="btnOpenAiKey" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700" title="Gemini AI Key">🔑 AI</button>
         <div class="inline-flex items-center rounded-lg border border-slate-700 bg-slate-800 overflow-hidden" title="ফন্ট সাইজ ছোট/বড় করুন (- / +)">
           <button id="btnFontDec" type="button" class="px-2 py-1.5 text-xs font-bold text-slate-300 hover:bg-slate-700 disabled:opacity-35 transition" title="ফন্ট ছোট করুন (-)">A−</button>
@@ -349,7 +454,7 @@
 
     <footer class="mt-10 pt-4 border-t border-slate-800/50 flex flex-col items-center gap-2 text-[11px] text-slate-500 select-none">
       <div class="flex flex-wrap items-center justify-center gap-3">
-        <span id="tierStatusLabel">DU-B 3-Tier v14 • Tier 1+2 সক্রিয়</span>
+        <span id="tierStatusLabel">DU-B 3-Tier v15 • Tier 1+2 সক্রিয়</span>
         <button type="button" id="btnOpenDeletedModal" class="hidden px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 font-semibold transition">🗑️ বাদ দেওয়া কার্ড (<span id="deletedCountFooter">0</span>)</button>
       </div>
     </footer>
@@ -551,7 +656,7 @@
         2: `⚡ Tier 1+2 টপ-৫০ (${CARDS.length.toLocaleString('en-US')} কার্ড)`,
         3: `🛡️ Tier 1+2+3 ফুল (${CARDS.length.toLocaleString('en-US')} কার্ড)`
       };
-      if (lbl) lbl.textContent = `DU-B v14 • ${tierNames[activeTier] || tierNames[2]}`;
+      if (lbl) lbl.textContent = `DU-B v15 • ${tierNames[activeTier] || tierNames[2]}`;
       if (badge) badge.textContent = tierNames[activeTier] || tierNames[2];
       document.querySelectorAll('.tier-btn').forEach(b => {
         const t = Number(b.dataset.tier);
@@ -685,14 +790,16 @@
       const phone = getLinkedPhone();
       const meta = getSyncMeta();
 
-      if (pill) pill.textContent = statusText || (phone ? (navigator.onLine ? 'Synced' : 'Offline') : 'Sync');
+      const nextText = statusText || (phone ? (navigator.onLine ? 'Synced' : 'Offline') : 'Sync');
+      if (pill && pill.textContent !== nextText) pill.textContent = nextText;
       if (btn) {
-        btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 border ' + (
+        const nextCls = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 whitespace-nowrap border ' + (
           tone === 'syncing' ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' :
           tone === 'offline' ? 'bg-slate-800 text-slate-400 border-slate-700' :
           phone ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/30' :
           'bg-slate-800 hover:bg-slate-700 text-indigo-300 border-slate-700'
         );
+        if (btn.className !== nextCls) btn.className = nextCls;
       }
       if (mPhone) mPhone.textContent = phone ? '+' + phone : 'নেই';
       if (mStatus) mStatus.textContent = !phone ? 'লোকাল মোড (অফলাইন রেডি)' : (!navigator.onLine ? '📴 অফলাইন (লোকালি সেভড, অনলাইনে অটো-সিঙ্ক হবে)' : (statusText || '☁️ সিঙ্কড'));
@@ -744,7 +851,7 @@
         return;
       }
       clearTimeout(syncTimer);
-      syncTimer = setTimeout(() => pushCloudSync(true), 1200);
+      syncTimer = setTimeout(() => pushCloudSync(true), 2500);
     }
 
     async function pushCloudSync(silent, forceReplace) {
@@ -755,7 +862,7 @@
         return;
       }
       isSyncing = true;
-      updateSyncUI('Syncing...', 'syncing');
+      if (!silent) updateSyncUI('Syncing...', 'syncing');
       try {
         const updatedAt = Date.now();
         state.updatedAt = updatedAt;
@@ -776,7 +883,7 @@
         updateSyncUI('Synced', 'ok');
         if (!silent) showToast('☁️ ক্লাউড সিঙ্ক সম্পন্ন!');
       } catch (e) {
-        updateSyncUI('Offline', 'offline');
+        if (!navigator.onLine || !silent) updateSyncUI('Offline', 'offline');
       } finally {
         isSyncing = false;
         if (syncQueued) {
@@ -792,7 +899,7 @@
         return;
       }
       isSyncing = true;
-      updateSyncUI('Syncing...', 'syncing');
+      if (showNotice) updateSyncUI('Syncing...', 'syncing');
       try {
         const res = await fetch('/api/sync?phone=' + encodeURIComponent(phone), { cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -822,7 +929,7 @@
         if (showNotice) showToast('☁️ ফোন নাম্বার সিঙ্ক চালু ও ডেটা মার্জ হয়েছে!');
       } catch (e) {
         isSyncing = false;
-        updateSyncUI('Offline', 'offline');
+        if (!navigator.onLine || showNotice) updateSyncUI('Offline', 'offline');
       }
     }
 
@@ -2231,6 +2338,12 @@
         else updateSyncUI('Sync', '');
       });
       window.addEventListener('offline', () => updateSyncUI('Offline', 'offline'));
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden' && syncTimer) {
+          clearTimeout(syncTimer); syncTimer = null;
+          pushCloudSync(true);
+        }
+      });
 
       let existingPhone = getLinkedPhone();
       const syncMetaInit = getSyncMeta();
