@@ -349,7 +349,7 @@
 
     <footer class="mt-10 pt-4 border-t border-slate-800/50 flex flex-col items-center gap-2 text-[11px] text-slate-500 select-none">
       <div class="flex flex-wrap items-center justify-center gap-3">
-        <span id="tierStatusLabel">DU-B 3-Tier v12 • Tier 1+2 সক্রিয়</span>
+        <span id="tierStatusLabel">DU-B 3-Tier v13 • Tier 1+2 সক্রিয়</span>
         <button type="button" id="btnOpenDeletedModal" class="hidden px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 font-semibold transition">🗑️ বাদ দেওয়া কার্ড (<span id="deletedCountFooter">0</span>)</button>
       </div>
     </footer>
@@ -551,7 +551,7 @@
         2: `⚡ Tier 1+2 টপ-৫০ (${CARDS.length.toLocaleString('en-US')} কার্ড)`,
         3: `🛡️ Tier 1+2+3 ফুল (${CARDS.length.toLocaleString('en-US')} কার্ড)`
       };
-      if (lbl) lbl.textContent = `DU-B v12 • ${tierNames[activeTier] || tierNames[2]}`;
+      if (lbl) lbl.textContent = `DU-B v13 • ${tierNames[activeTier] || tierNames[2]}`;
       if (badge) badge.textContent = tierNames[activeTier] || tierNames[2];
       document.querySelectorAll('.tier-btn').forEach(b => {
         const t = Number(b.dataset.tier);
@@ -950,7 +950,7 @@
       blindRevealed: true, suggestedRate: 3, allowClusterBurst: false, burstUsed: new Set(), undoStack: []
     };
 
-    function switchTab(tabName) {
+    function switchTab(tabName, fromStartSession = false) {
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
       document.getElementById('tab-' + tabName).classList.remove('hidden');
       document.querySelectorAll('.nav-tab').forEach(b => {
@@ -960,7 +960,7 @@
       });
       if (tabName !== 'study') {
         applyTierFilter(false);
-      } else {
+      } else if (!fromStartSession) {
         const doneVisible = !document.getElementById('studyDoneBox').classList.contains('hidden');
         if (session.currentCardIdx === null && session.queue.length === 0 && !doneVisible) {
           const nowT = Date.now();
@@ -971,9 +971,12 @@
             else if (!isCardSeen(m)) unseen.push(i);
             else rest.push(i);
           });
-          const autoPool = due.length ? due : (unseen.length ? interleaveStaticAndRecent(unseen) : interleaveStaticAndRecent(rest));
-          if (autoPool.length) {
-            startStudySession(due.length ? '⚡ Due রিভিউ স্প্রিন্ট' : '⚡ স্মার্ট স্টাডি স্প্রিন্ট', autoPool, { allowClusterBurst: true });
+          const pending = [...due, ...interleaveStaticAndRecent(unseen)];
+          if (pending.length) {
+            startStudySession(due.length ? '⚡ Due + বাকি স্প্রিন্ট' : '⚡ স্মার্ট স্টাডি স্প্রিন্ট', pending, { allowClusterBurst: true, initialDone: rest.length });
+            return;
+          } else if (rest.length) {
+            startStudySession('⚡ ফ্রি রিভিশন স্প্রিন্ট', interleaveStaticAndRecent(rest), { allowClusterBurst: true, initialDone: 0 });
             return;
           }
         } else if (session.currentCardIdx === null && session.queue.length > 0) {
@@ -1013,17 +1016,19 @@
         }
       }
       if (!cleanIndices.length) { showToast('এই ক্যাটাগরিতে কোনো কার্ড বাকি নেই!'); return; }
+      const initDone = Math.max(0, Number(opts && opts.initialDone) || 0);
       session.title = title;
       session.queue = cleanIndices;
-      session.doneCount = 0;
-      session.totalInitial = cleanIndices.length;
+      session.currentCardIdx = null;
+      session.doneCount = initDone;
+      session.totalInitial = cleanIndices.length + initDone;
       session.allowClusterBurst = Boolean(opts && opts.allowClusterBurst);
       session.burstUsed = new Set();
       session.undoStack = [];
       document.getElementById('btnUndo').disabled = true;
       document.getElementById('studyDoneBox').classList.add('hidden');
       document.getElementById('studyCardBox').classList.remove('hidden');
-      switchTab('study');
+      switchTab('study', true);
       loadNextCard();
     }
 
@@ -1413,22 +1418,19 @@
       if (rating === 1) {
         const insertAt = Math.min(4, session.queue.length);
         session.queue.splice(insertAt, 0, cIdx);
-        // Controlled Confusion-Cluster Burst: at most 1 nearby sibling, only in Day/Deck sessions, once per card
+        // Controlled Confusion-Cluster Burst: promote 1 nearby sibling already in queue (never inflates baki count!)
         if (session.allowClusterBurst && !session.burstUsed.has(cIdx)) {
           session.burstUsed.add(cIdx);
           const curCard = CARDS[cIdx];
-          const inQ = new Set(session.queue);
-          for (let idx = 0; idx < CARDS.length; idx++) {
-            if (idx === cIdx || inQ.has(idx)) continue;
+          const targetPos = Math.min(insertAt + 1, session.queue.length);
+          for (let qPos = targetPos + 1; qPos < session.queue.length; qPos++) {
+            const idx = session.queue[qPos];
             const sc = CARDS[idx];
-            if (sc[1] === curCard[1] && Math.abs((sc[2] || 0) - (curCard[2] || 0)) <= 3) {
-              const sm = getCardMem(sc[0]);
-              if (!isMastered(sm)) {
-                session.queue.splice(Math.min(insertAt + 1, session.queue.length), 0, idx);
-                session.totalInitial += 1;
-                showToast('🔗 কনফিউশন টুইন: কাছাকাছি ১টি প্রশ্ন কিউতে যোগ হয়েছে');
-                break;
-              }
+            if (sc && sc[1] === curCard[1] && Math.abs((sc[2] || 0) - (curCard[2] || 0)) <= 3) {
+              session.queue.splice(qPos, 1);
+              session.queue.splice(targetPos, 0, idx);
+              showToast('🔗 কনফিউশন টুইন: কাছাকাছি ১টি প্রশ্ন সামনে আনা হয়েছে');
+              break;
             }
           }
         }
@@ -1623,10 +1625,28 @@
           const dueSet = new Set(dueFirst);
           const unseen = dayIndices.filter(i => !dueSet.has(i) && !isCardSeen(state.cards[CARDS[i][0]]));
           const rest = dayIndices.filter(i => !dueSet.has(i) && isCardSeen(state.cards[CARDS[i][0]]));
-          startStudySession(`${dp.label}`, [...dueFirst, ...interleaveStaticAndRecent(unseen), ...interleaveStaticAndRecent(rest)], { allowClusterBurst: true });
+          const pending = [...dueFirst, ...interleaveStaticAndRecent(unseen)];
+          if (pending.length) {
+            startStudySession(`${dp.label}`, pending, { allowClusterBurst: true, initialDone: rest.length });
+          } else {
+            showToast('এই দিনের সব কার্ড পড়া শেষ — ফ্রি রিভিশন মোড চালু!');
+            startStudySession(`${dp.label} (রিভিশন)`, interleaveStaticAndRecent(rest), { allowClusterBurst: true, initialDone: 0 });
+          }
         });
         card.querySelector('.day-past-btn').addEventListener('click', () => {
-          startStudySession(`${dp.label} (পরীক্ষায় আসা + সাম্প্রতিক)`, interleaveStaticAndRecent(dayIndices.filter(i => CARDS[i][7])), { allowClusterBurst: true });
+          const nowT = Date.now();
+          const pastIdx = dayIndices.filter(i => CARDS[i][7]);
+          const dueFirst = pastIdx.filter(i => { const m = state.cards[CARDS[i][0]]; return m && isDue(m, nowT); });
+          const dueSet = new Set(dueFirst);
+          const unseen = pastIdx.filter(i => !dueSet.has(i) && !isCardSeen(state.cards[CARDS[i][0]]));
+          const rest = pastIdx.filter(i => !dueSet.has(i) && isCardSeen(state.cards[CARDS[i][0]]));
+          const pending = [...dueFirst, ...interleaveStaticAndRecent(unseen)];
+          if (pending.length) {
+            startStudySession(`${dp.label} (পরীক্ষায় আসা + সাম্প্রতিক)`, pending, { allowClusterBurst: true, initialDone: rest.length });
+          } else {
+            showToast('সব পরীক্ষায় আসা কার্ড পড়া শেষ — ফ্রি রিভিশন মোড চালু!');
+            startStudySession(`${dp.label} (পরীক্ষায় আসা রিভিশন)`, interleaveStaticAndRecent(rest), { allowClusterBurst: true, initialDone: 0 });
+          }
         });
         grid.appendChild(card);
       });
@@ -1706,7 +1726,13 @@
           const dueSet = new Set(dueFirst);
           const unseen = indices.filter(i => !dueSet.has(i) && !isCardSeen(state.cards[CARDS[i][0]]));
           const rest = indices.filter(i => !dueSet.has(i) && isCardSeen(state.cards[CARDS[i][0]]));
-          startStudySession(d.name, [...dueFirst, ...unseen, ...rest], { allowClusterBurst: true });
+          const pending = [...dueFirst, ...unseen];
+          if (pending.length) {
+            startStudySession(d.name, pending, { allowClusterBurst: true, initialDone: rest.length });
+          } else {
+            showToast('এই ডেকের সব কার্ড পড়া শেষ — ফ্রি রিভিশন মোড চালু!');
+            startStudySession(`${d.name} (রিভিশন)`, rest, { allowClusterBurst: true, initialDone: 0 });
+          }
         });
         grid.appendChild(card);
       });
