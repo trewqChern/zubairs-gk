@@ -42,7 +42,7 @@
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
-        <span id="globalStreakPill" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">0/2,370 Mastered</span>
+        <span id="globalStreakPill" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">0/3,583 Mastered</span>
         <button id="btnOpenSync" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 flex items-center gap-1" title="ফোন নাম্বার হাইব্রিড সিঙ্ক">📱 <span id="syncPillText">Sync</span></button>
         <button id="btnOpenAiKey" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700" title="Gemini AI Key">🔑 AI</button>
         <button id="themeToggleBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700" title="Toggle Theme">☀️</button>
@@ -73,9 +73,9 @@
           <span id="tierActiveBadge" class="text-emerald-400 font-semibold">Tier 1+2 (টপ-৫০)</span>
         </div>
         <div class="grid grid-cols-3 gap-1.5 bg-slate-950/80 p-1 rounded-xl border border-slate-800/80 text-[11px] font-bold">
-          <button type="button" data-tier="1" class="tier-btn px-2.5 py-1.5 rounded-lg transition text-slate-400 hover:text-white">🎯 Tier 1<span class="block text-[10px] font-normal opacity-80">1,783 কোর</span></button>
-          <button type="button" data-tier="2" class="tier-btn px-2.5 py-1.5 rounded-lg transition bg-emerald-600 text-white shadow">⚡ Tier 1+2<span class="block text-[10px] font-normal opacity-90">3,583 টপ-৫০</span></button>
-          <button type="button" data-tier="3" class="tier-btn px-2.5 py-1.5 rounded-lg transition text-slate-400 hover:text-white">🛡️ Tier 3<span class="block text-[10px] font-normal opacity-80">5,297 ফুল</span></button>
+          <button type="button" data-tier="1" class="tier-btn px-2.5 py-1.5 rounded-lg transition text-slate-400 hover:text-white">🎯 Tier 1<span class="block text-[10px] font-normal opacity-80"><span id="tierCount1">1,783</span> কোর</span></button>
+          <button type="button" data-tier="2" class="tier-btn px-2.5 py-1.5 rounded-lg transition bg-emerald-600 text-white shadow">⚡ Tier 1+2<span class="block text-[10px] font-normal opacity-90"><span id="tierCount2">3,583</span> টপ-৫০</span></button>
+          <button type="button" data-tier="3" class="tier-btn px-2.5 py-1.5 rounded-lg transition text-slate-400 hover:text-white">🛡️ Tier 3<span class="block text-[10px] font-normal opacity-80"><span id="tierCount3">5,297</span> ফুল</span></button>
         </div>
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -158,6 +158,7 @@
           </label>
           <button type="button" id="btnUndo" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-40" disabled title="Undo (Z)">↩ Undo</button>
           <button type="button" id="btnFlag" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300" title="Flag / Bookmark (F)">☆ Flag</button>
+          <button type="button" id="btnDeleteCard" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 transition" title="এই কার্ড বাদ দিন (D)">🗑️ বাদ</button>
         </div>
       </div>
 
@@ -316,9 +317,26 @@
       </div>
     </section>
 
-    <footer class="mt-10 pt-4 border-t border-slate-800/50 flex flex-col items-center gap-1 text-[11px] text-slate-500 select-none">
-      <span id="tierStatusLabel">DU-B 3-Tier v8 • Tier 1+2 সক্রিয় (৩,৫৮৩ কার্ড)</span>
+    <footer class="mt-10 pt-4 border-t border-slate-800/50 flex flex-col items-center gap-2 text-[11px] text-slate-500 select-none">
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <span id="tierStatusLabel">DU-B 3-Tier v9 • Tier 1+2 সক্রিয়</span>
+        <button type="button" id="btnOpenDeletedModal" class="hidden px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 font-semibold transition">🗑️ বাদ দেওয়া কার্ড (<span id="deletedCountFooter">0</span>)</button>
+      </div>
     </footer>
+
+    <!-- Deleted Cards Manager Modal -->
+    <div id="deletedModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-700 p-4 space-y-3 shadow-2xl">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-white">🗑️ বাদ দেওয়া কার্ডসমূহ (<span id="deletedCountModal">0</span>)</h3>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btnRestoreAllDeleted" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">♻️ সব ফেরান</button>
+            <button type="button" id="btnCloseDeletedModal" class="px-2 py-1 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-slate-300">✕</button>
+          </div>
+        </div>
+        <div id="deletedCardsList" class="space-y-2 max-h-80 overflow-y-auto text-xs"></div>
+      </div>
+    </div>
   </main>
 
   <!-- Gemini AI Key Modal -->
@@ -357,8 +375,35 @@
     let _savedTier = Number(localStorage.getItem('zubair_anki_tier'));
     let activeTier = (_savedTier === 1 || _savedTier === 2 || _savedTier === 3) ? _savedTier : 2;
 
+    function updateDeletedUI() {
+      const delN = getDeletedCount();
+      const fBtn = document.getElementById('btnOpenDeletedModal');
+      const fCnt = document.getElementById('deletedCountFooter');
+      const mCnt = document.getElementById('deletedCountModal');
+      if (fCnt) fCnt.textContent = delN;
+      if (mCnt) mCnt.textContent = delN;
+      if (fBtn) fBtn.classList.toggle('hidden', delN === 0);
+      if (ALL_CARDS.length) {
+        let c1 = 0, c2 = 0, c3 = 0;
+        for (const c of ALL_CARDS) {
+          if (isCardDeleted(c[0])) continue;
+          const t = c[10] || 2;
+          if (t <= 1) c1++;
+          if (t <= 2) c2++;
+          c3++;
+        }
+        const e1 = document.getElementById('tierCount1');
+        const e2 = document.getElementById('tierCount2');
+        const e3 = document.getElementById('tierCount3');
+        if (e1) e1.textContent = c1.toLocaleString('en-US');
+        if (e2) e2.textContent = c2.toLocaleString('en-US');
+        if (e3) e3.textContent = c3.toLocaleString('en-US');
+      }
+    }
+
     function applyTierFilter() {
-      CARDS = ALL_CARDS.filter(c => (c[10] || 2) <= activeTier);
+      CARDS = ALL_CARDS.filter(c => (c[10] || 2) <= activeTier && !isCardDeleted(c[0]));
+      updateDeletedUI();
       // Prevent stale index crashes if an active session or mock was running
       if (typeof session !== 'undefined' && session) {
         session.queue = [];
@@ -382,7 +427,7 @@
         2: `⚡ Tier 1+2 টপ-৫০ (${CARDS.length.toLocaleString('en-US')} কার্ড)`,
         3: `🛡️ Tier 1+2+3 ফুল (${CARDS.length.toLocaleString('en-US')} কার্ড)`
       };
-      if (lbl) lbl.textContent = `DU-B v8 • ${tierNames[activeTier] || tierNames[2]}`;
+      if (lbl) lbl.textContent = `DU-B v9 • ${tierNames[activeTier] || tierNames[2]}`;
       if (badge) badge.textContent = tierNames[activeTier] || tierNames[2];
       document.querySelectorAll('.tier-btn').forEach(b => {
         const t = Number(b.dataset.tier);
@@ -420,8 +465,26 @@
 
     let state = {
       cards: {},
+      deleted: {},
       stats: { reviewedToday: 0, lastDate: '', correct: 0, total: 0 }
     };
+    function isCardDeleted(id) {
+      return Boolean(state.deleted && state.deleted[id] > 0);
+    }
+    function getDeletedCount() {
+      if (!state.deleted) return 0;
+      let n = 0;
+      for (const v of Object.values(state.deleted)) if (v > 0) n++;
+      return n;
+    }
+    function mergeDeletedMaps(localDel, cloudDel) {
+      const out = Object.assign({}, cloudDel || {});
+      for (const [id, lv] of Object.entries(localDel || {})) {
+        const cv = out[id];
+        if (cv === undefined || Math.abs(lv) >= Math.abs(cv)) out[id] = lv;
+      }
+      return out;
+    }
     let bakkhaCache = {};
     let currentAbort = null;
 
@@ -442,6 +505,7 @@
           const parsed = JSON.parse(raw);
           if (parsed && typeof parsed === 'object') {
             state.cards = parsed.cards || {};
+            state.deleted = parsed.deleted || {};
             state.stats = parsed.stats || state.stats;
           }
         }
@@ -572,9 +636,11 @@
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
-        if (!forceReplace && data && data.mergedState && data.mergedState.cards) {
-          state.cards = mergeCardStates(state.cards, data.mergedState.cards);
+        if (!forceReplace && data && data.mergedState) {
+          if (data.mergedState.cards) state.cards = mergeCardStates(state.cards, data.mergedState.cards);
+          if (data.mergedState.deleted) state.deleted = mergeDeletedMaps(state.deleted, data.mergedState.deleted);
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+          updateDeletedUI();
         }
         saveSyncMeta({ pending: false, lastSyncedAt: Date.now(), localUpdatedAt: updatedAt, dismissed: true });
         updateSyncUI('Synced', 'ok');
@@ -603,6 +669,7 @@
         const data = await res.json();
         if (data && data.found && data.state) {
           state.cards = mergeCardStates(state.cards, data.state.cards || {});
+          state.deleted = mergeDeletedMaps(state.deleted, data.state.deleted || {});
           if (data.state.stats) {
             state.stats.total = Math.max(state.stats.total || 0, data.state.stats.total || 0);
             state.stats.correct = Math.max(state.stats.correct || 0, data.state.stats.correct || 0);
@@ -610,11 +677,12 @@
               state.stats.reviewedToday = Math.max(state.stats.reviewedToday || 0, data.state.stats.reviewedToday || 0);
             }
           }
-          if (data.tier && (data.tier === 1 || data.tier === 2 || data.tier === 3)) {
+          const hadPending = Boolean(getSyncMeta().pending);
+          if (!hadPending && data.tier && (data.tier === 1 || data.tier === 2 || data.tier === 3)) {
             activeTier = data.tier;
             localStorage.setItem('zubair_anki_tier', String(activeTier));
-            applyTierFilter();
           }
+          applyTierFilter();
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
           renderPlan(); renderDecks(); renderMockMeta();
         }
@@ -760,6 +828,10 @@
         b.className = 'nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap ' +
           (active ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-800');
       });
+      if (tabName !== 'study') {
+        CARDS = ALL_CARDS.filter(c => (c[10] || 2) <= activeTier && !isCardDeleted(c[0]));
+        updateDeletedUI();
+      }
       if (tabName === 'plan') renderPlan();
       if (tabName === 'decks') renderDecks();
       if (tabName === 'mock') renderMockMeta();
@@ -794,6 +866,9 @@
 
     function loadNextCard() {
       resetBakkhaUI();
+      while (session.queue.length && (!CARDS[session.queue[0]] || isCardDeleted(CARDS[session.queue[0]][0]))) {
+        session.queue.shift();
+      }
       if (!session.queue.length) {
         document.getElementById('studyCardBox').classList.add('hidden');
         document.getElementById('studyDoneBox').classList.remove('hidden');
@@ -943,7 +1018,9 @@
 
       // Show pre-baked 1-3 line explanation + trap alert + fun fact
       document.getElementById('cardExpText').innerHTML = formatTrapHighlight(c[8] || '');
-      document.getElementById('cardFunText').textContent = `💡 ${c[9] || ''}`;
+      const funEl = document.getElementById('cardFunText');
+      if (c[9] && c[9].trim()) { funEl.textContent = `💡 ${c[9]}`; funEl.classList.remove('hidden'); }
+      else { funEl.textContent = ''; funEl.classList.add('hidden'); }
 
       // If cached Bakkha o Chobi exists in localStorage, show it right away
       const cached = bakkhaCache[c[0]];
@@ -1193,8 +1270,27 @@
 
     function undoLastCard() {
       if (!session.undoStack.length) return;
+      // Fix Bug #3: If user answered current card but hit Undo BEFORE rating it, roll back its pending stat tick
+      if (session.answered && session.currentCardIdx !== null) {
+        if (state.stats.total > 0) state.stats.total -= 1;
+        if (session.lastWasCorrect && state.stats.correct > 0) state.stats.correct -= 1;
+        if (state.stats.reviewedToday > 0) state.stats.reviewedToday -= 1;
+        session.answered = false;
+      }
       const snap = session.undoStack.pop();
-      const cid = CARDS[snap.cIdx][0];
+      const cid = snap.cid || (CARDS[snap.cIdx] && CARDS[snap.cIdx][0]);
+      if (snap.type === 'delete') {
+        if (cid) state.deleted[cid] = -Date.now();
+        updateDeletedUI();
+        saveState();
+        session.queue = [snap.cIdx, ...snap.queueSnapshot];
+        session.doneCount = snap.doneCount;
+        session.totalInitial = snap.totalInitial;
+        document.getElementById('btnUndo').disabled = session.undoStack.length === 0;
+        loadNextCard();
+        showToast('♻️ বাদ দেওয়া কার্ড ফিরিয়ে আনা হয়েছে');
+        return;
+      }
       if (snap.prevMem.reps === 0 && !snap.prevMem.lastWrong && !(snap.prevMem.lapses > 0) && !snap.prevMem.flagged && !snap.prevMem.lastReview) {
         delete state.cards[cid];
       } else {
@@ -1210,6 +1306,66 @@
       document.getElementById('btnUndo').disabled = session.undoStack.length === 0;
       loadNextCard();
       showToast('পূর্বের কার্ডে ফিরে যাওয়া হয়েছে');
+    }
+
+    function deleteCurrentCard() {
+      if (session.currentCardIdx === null || !CARDS[session.currentCardIdx]) return;
+      const cIdx = session.currentCardIdx;
+      const cid = CARDS[cIdx][0];
+      // If already answered before deleting, roll back the stat tick so stats stay clean
+      if (session.answered) {
+        if (state.stats.total > 0) state.stats.total -= 1;
+        if (session.lastWasCorrect && state.stats.correct > 0) state.stats.correct -= 1;
+        if (state.stats.reviewedToday > 0) state.stats.reviewedToday -= 1;
+        session.answered = false;
+      }
+      session.undoStack.push({
+        type: 'delete',
+        cIdx,
+        cid,
+        queueSnapshot: [...session.queue],
+        doneCount: session.doneCount,
+        totalInitial: session.totalInitial
+      });
+      document.getElementById('btnUndo').disabled = false;
+      state.deleted[cid] = Date.now();
+      session.queue = session.queue.filter(idx => idx !== cIdx);
+      if (session.totalInitial > 0) session.totalInitial = Math.max(session.doneCount, session.totalInitial - 1);
+      saveState();
+      updateDeletedUI();
+      showToast('🗑️ কার্ডটি বাদ দেওয়া হয়েছে (Undo দিয়ে ফেরানো যাবে)');
+      loadNextCard();
+    }
+
+    function renderDeletedModal() {
+      const list = document.getElementById('deletedCardsList');
+      if (!list) return;
+      const deletedCards = ALL_CARDS.filter(c => isCardDeleted(c[0]));
+      document.getElementById('deletedCountModal').textContent = deletedCards.length;
+      if (!deletedCards.length) {
+        list.innerHTML = '<div class="text-slate-400 py-4 text-center">কোনো বাদ দেওয়া কার্ড নেই।</div>';
+        return;
+      }
+      list.innerHTML = '';
+      deletedCards.forEach(c => {
+        const row = document.createElement('div');
+        row.className = 'p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-start justify-between gap-2';
+        row.innerHTML = `<div class="flex-1 min-w-0">
+          <div class="text-[10px] text-slate-400">${escapeHtml((DECKS[c[1]] && DECKS[c[1]].name) || '')}</div>
+          <div class="font-semibold text-slate-100 mt-0.5">${escapeHtml(c[3])}</div>
+          <div class="text-emerald-400 text-[11px] mt-0.5">উত্তর: ${escapeHtml(c[4][c[5]])}</div>
+        </div>
+        <button type="button" class="restore-one-btn shrink-0 px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/30 font-bold text-[11px]">♻️ ফেরান</button>`;
+        row.querySelector('.restore-one-btn').addEventListener('click', () => {
+          state.deleted[c[0]] = -Date.now();
+          saveState();
+          applyTierFilter();
+          renderDeletedModal();
+          renderPlan(); renderDecks(); renderMockMeta();
+          showToast('♻️ কার্ড ফিরিয়ে আনা হয়েছে');
+        });
+        list.appendChild(row);
+      });
     }
 
     function toggleFlagCurrent() {
@@ -1275,7 +1431,7 @@
               <span class="text-xs font-semibold text-slate-400">${seen}/${dayIndices.length} (${pct}%)</span>
             </div>
             <h4 class="text-sm sm:text-base font-bold text-white mt-2">${dp.title}</h4>
-            <p class="text-[11px] text-slate-400 mt-1">${dp.decks.join(' • ')}</p>
+            <p class="text-[11px] text-slate-400 mt-1">${DECKS.filter(d => d.day === dp.day && CARDS.some(c => c[1] === d.id)).map(d => d.name).join(' • ')}</p>
           </div>
           <div class="space-y-2">
             <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-indigo-500" style="width:${pct}%"></div></div>
@@ -1299,7 +1455,7 @@
       });
 
       const revDays = [
-        { label: 'Day 7 (১৭ ডিসে)', title: 'মেগা রিভিশন ও পরীক্ষায় আসা র‍্যাপিড-ফায়ার', desc: 'Due কার্ড + সব DU/BCS পরীক্ষায় আসা ও ৫২০ সাম্প্রতিক প্রশ্ন + Leech ড্রিল', btn: '🔥 Day 7 রিভিশন শুরু', action: () => {
+        { label: 'Day 7 (১৭ ডিসে)', title: 'মেগা রিভিশন ও পরীক্ষায় আসা র‍্যাপিড-ফায়ার', desc: `Due কার্ড + সব DU/BCS পরীক্ষায় আসা ও ${CARDS.filter(c => DECKS[c[1]] && DECKS[c[1]].part === 3).length}টি সাম্প্রতিক প্রশ্ন + Leech ড্রিল`, btn: '🔥 Day 7 রিভিশন শুরু', action: () => {
           const due = [], past = [];
           CARDS.forEach((c, i) => {
             const m = state.cards[c[0]];
@@ -1349,7 +1505,8 @@
             if (isCardSeen(state.cards[c[0]]) && (!pastOnly || c[7])) seen++;
           }
         });
-        const pct = indices.length ? Math.round((seen / indices.length) * 100) : 0;
+        if (!indices.length) return;
+        const pct = Math.round((seen / indices.length) * 100);
         const card = document.createElement('div');
         card.className = 'rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col justify-between gap-3 hover:border-indigo-500/40 transition';
         card.innerHTML = `
@@ -1415,7 +1572,9 @@
       if (mode === 'all') {
         const recPool = shuffleArr(pool.filter(i => DECKS[CARDS[i][1]] && DECKS[CARDS[i][1]].part === 3));
         const statPool = shuffleArr(pool.filter(i => !DECKS[CARDS[i][1]] || DECKS[CARDS[i][1]].part !== 3));
-        mockSession.cards = shuffleArr([...recPool.slice(0, 12), ...statPool.slice(0, 18)]);
+        const recTake = recPool.slice(0, 12);
+        const statTake = statPool.slice(0, 30 - recTake.length);
+        mockSession.cards = shuffleArr([...recTake, ...statTake]);
       } else {
         mockSession.cards = shuffleArr(pool).slice(0, 30);
       }
@@ -1460,7 +1619,9 @@
     }
 
     function submitMock() {
+      if (!mockSession.cards || !mockSession.cards.length) return;
       clearInterval(mockSession.timer);
+      mockSession.timer = null;
       document.getElementById('mockTimerPill').classList.add('hidden');
       document.getElementById('mockActiveBox').classList.add('hidden');
       document.getElementById('mockSetupBox').classList.remove('hidden');
@@ -1558,6 +1719,25 @@
     document.querySelectorAll('.rate-btn').forEach(btn => btn.addEventListener('click', () => applyAnkiRating(Number(btn.dataset.rate))));
     document.getElementById('btnUndo').addEventListener('click', undoLastCard);
     document.getElementById('btnFlag').addEventListener('click', toggleFlagCurrent);
+    document.getElementById('btnDeleteCard')?.addEventListener('click', deleteCurrentCard);
+    document.getElementById('btnOpenDeletedModal')?.addEventListener('click', () => {
+      renderDeletedModal();
+      document.getElementById('deletedModal').classList.remove('hidden');
+    });
+    document.getElementById('btnCloseDeletedModal')?.addEventListener('click', () => document.getElementById('deletedModal').classList.add('hidden'));
+    document.getElementById('deletedModal')?.addEventListener('click', (e) => { if (e.target.id === 'deletedModal') document.getElementById('deletedModal').classList.add('hidden'); });
+    document.getElementById('btnRestoreAllDeleted')?.addEventListener('click', () => {
+      const now = Date.now();
+      for (const id of Object.keys(state.deleted || {})) {
+        if (state.deleted[id] > 0) state.deleted[id] = -now;
+      }
+      saveState();
+      applyTierFilter();
+      renderDeletedModal();
+      renderPlan(); renderDecks(); renderMockMeta();
+      document.getElementById('deletedModal').classList.add('hidden');
+      showToast('♻️ সব বাদ দেওয়া কার্ড ফিরিয়ে আনা হয়েছে');
+    });
     document.getElementById('btnBackToPlan').addEventListener('click', () => switchTab('plan'));
     document.getElementById('btnBakkhaChobi').addEventListener('click', () => runBakkhaChobi(false));
     document.getElementById('btnRegenBakkha').addEventListener('click', () => runBakkhaChobi(true));
@@ -1579,28 +1759,47 @@
     document.getElementById('btnSubmitMock').addEventListener('click', submitMock);
     document.getElementById('btnCancelMock').addEventListener('click', () => {
       clearInterval(mockSession.timer);
+      mockSession.timer = null;
+      mockSession.cards = [];
       document.getElementById('mockTimerPill').classList.add('hidden');
       document.getElementById('mockActiveBox').classList.add('hidden');
       document.getElementById('mockSetupBox').classList.remove('hidden');
     });
 
-    document.getElementById('searchInput').addEventListener('input', (e) => {
-      const q = e.target.value.trim().toLowerCase();
+    function runSearchRender() {
+      const q = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
       const box = document.getElementById('searchResults');
       if (q.length < 2) { box.innerHTML = '<div class="text-slate-500">কমপক্ষে ২টি অক্ষর লিখে সার্চ করুন...</div>'; return; }
       const hits = [];
       for (let i = 0; i < CARDS.length && hits.length < 40; i++) {
         const c = CARDS[i];
-        if (c[3].toLowerCase().includes(q) || c[6].toLowerCase().includes(q) || c[4][c[5]].toLowerCase().includes(q)) hits.push(c);
+        if ((c[3] || '').toLowerCase().includes(q) || (c[6] || '').toLowerCase().includes(q) || ((c[4] && c[4][c[5]]) || '').toLowerCase().includes(q)) hits.push(c);
       }
-      box.innerHTML = hits.length ? hits.map(c => `
-        <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
-          <div class="flex justify-between text-[11px] text-slate-400"><span>${DECKS[c[1]].name} (পৃ. ${c[2]})</span><span>${c[7] ? '⭐ ' + c[6] : ''}</span></div>
+      if (!hits.length) { box.innerHTML = '<div class="text-slate-500">কোনো ফলাফল পাওয়া যায়নি।</div>'; return; }
+      box.innerHTML = '';
+      hits.forEach(c => {
+        const row = document.createElement('div');
+        row.className = 'p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1';
+        row.innerHTML = `
+          <div class="flex justify-between items-center gap-2 text-[11px] text-slate-400">
+            <span>${escapeHtml(DECKS[c[1]].name)} (পৃ. ${c[2]}) ${c[7] ? '• ⭐ ' + escapeHtml(c[6] || '') : ''}</span>
+            <button type="button" class="search-del-btn px-2 py-0.5 rounded bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 font-semibold text-[10px]">🗑️ বাদ</button>
+          </div>
           <div class="font-bold text-slate-100">${escapeHtml(c[3])}</div>
           <div class="text-emerald-400 font-semibold">উত্তর: ${escapeHtml(c[4][c[5]])}</div>
-          <div class="text-slate-400 text-[11px]">${escapeHtml(c[8] || '')}</div>
-        </div>`).join('') : '<div class="text-slate-500">কোনো ফলাফল পাওয়া যায়নি।</div>';
-    });
+          <div class="text-slate-400 text-[11px]">${escapeHtml(c[8] || '')}</div>`;
+        row.querySelector('.search-del-btn').addEventListener('click', () => {
+          state.deleted[c[0]] = Date.now();
+          saveState();
+          applyTierFilter();
+          renderPlan(); renderDecks(); renderMockMeta();
+          runSearchRender();
+          showToast('🗑️ কার্ডটি বাদ দেওয়া হয়েছে');
+        });
+        box.appendChild(row);
+      });
+    }
+    document.getElementById('searchInput').addEventListener('input', runSearchRender);
 
     // AI Key Modal
     document.getElementById('btnOpenAiKey').addEventListener('click', () => {
@@ -1642,7 +1841,7 @@
           } else if (parsed && parsed.cards) {
             state = parsed;
           }
-          saveState(); saveBakkhaCache(); renderPlan(); renderDecks(); renderMockMeta(); e.target.value = "";
+          state.deleted = state.deleted || {}; applyTierFilter(); saveState(); saveBakkhaCache(); renderPlan(); renderDecks(); renderMockMeta(); e.target.value = "";
           showToast('প্রোগ্রেস সফলভাবে রিস্টোর হয়েছে!');
         } catch (err) { showToast('সঠিক JSON ফাইল নয়!'); }
       };
@@ -1651,7 +1850,7 @@
     document.getElementById('btnOpenResetModal').addEventListener('click', () => document.getElementById('resetModal').classList.remove('hidden'));
     document.getElementById('btnCloseResetModal').addEventListener('click', () => document.getElementById('resetModal').classList.add('hidden'));
     document.getElementById('btnConfirmReset').addEventListener('click', () => {
-      state = { cards: {}, stats: { reviewedToday: 0, lastDate: new Date().toISOString().slice(0,10), correct: 0, total: 0 }, updatedAt: Date.now() };
+      state = { cards: {}, deleted: {}, stats: { reviewedToday: 0, lastDate: new Date().toISOString().slice(0,10), correct: 0, total: 0 }, updatedAt: Date.now() }; applyTierFilter();
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
       clearTimeout(syncTimer);
       pushCloudSync(true, true);
@@ -1679,12 +1878,12 @@
     });
 
     document.addEventListener('keydown', (e) => {
-      const anyModalOpen = ['syncModal', 'aiKeyModal', 'resetModal'].some(id => {
+      const anyModalOpen = ['syncModal', 'aiKeyModal', 'resetModal', 'deletedModal'].some(id => {
         const el = document.getElementById(id);
         return el && !el.classList.contains('hidden');
       });
       if (e.key === 'Escape' && anyModalOpen) {
-        ['syncModal', 'aiKeyModal', 'resetModal'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+        ['syncModal', 'aiKeyModal', 'resetModal', 'deletedModal'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
         return;
       }
       if (anyModalOpen) return;
@@ -1709,6 +1908,9 @@
         undoLastCard();
       } else if (e.key.toLowerCase() === 'f') {
         toggleFlagCurrent();
+      } else if (e.key.toLowerCase() === 'd' || e.key === 'Delete') {
+        e.preventDefault();
+        deleteCurrentCard();
       }
     });
 
