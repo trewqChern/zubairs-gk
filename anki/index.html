@@ -43,6 +43,7 @@
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <span id="globalStreakPill" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">0/2,192 Mastered</span>
+        <button id="btnOpenSync" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 flex items-center gap-1" title="ফোন নাম্বার হাইব্রিড সিঙ্ক">📱 <span id="syncPillText">Sync</span></button>
         <button id="btnOpenAiKey" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700" title="Gemini AI Key">🔑 AI</button>
         <button id="themeToggleBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700" title="Toggle Theme">☀️</button>
       </div>
@@ -415,8 +416,162 @@
     }
 
     function saveState() {
+      state.updatedAt = Date.now();
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      scheduleCloudSync();
     }
+    // === OFFLINE + ONLINE HYBRID PHONE SYNC (Cloudflare Workers KV) ===
+    const SYNC_PHONE_KEY = 'zubair_anki_sync_phone';
+    const SYNC_META_KEY = 'zubair_anki_sync_meta';
+    let syncTimer = null;
+    let isSyncing = false;
+
+    function normalizePhone(raw) {
+      if (!raw) return '';
+      const bn = '০১২৩৪৫৬৭৮৯';
+      let s = String(raw).replace(/[০-৯]/g, d => String(bn.indexOf(d))).replace(/[^0-9]/g, '');
+      if (s.startsWith('01') && s.length === 11) s = '88' + s;
+      else if (s.startsWith('1') && s.length === 10) s = '880' + s;
+      return (s.length >= 10 && s.length <= 15) ? s : '';
+    }
+
+    function getSyncMeta() {
+      try { return JSON.parse(localStorage.getItem(SYNC_META_KEY) || '{}') || {}; } catch (e) { return {}; }
+    }
+    function saveSyncMeta(m) {
+      try { localStorage.setItem(SYNC_META_KEY, JSON.stringify(m)); } catch (e) {}
+    }
+    function getLinkedPhone() {
+      try { return localStorage.getItem(SYNC_PHONE_KEY) || ''; } catch (e) { return ''; }
+    }
+
+    function updateSyncUI(statusText, tone) {
+      const pill = document.getElementById('syncPillText');
+      const btn = document.getElementById('btnOpenSync');
+      const mStatus = document.getElementById('syncModalStatus');
+      const mPhone = document.getElementById('syncModalPhone');
+      const mLast = document.getElementById('syncModalLastTime');
+      const btnNow = document.getElementById('btnSyncNow');
+      const discRow = document.getElementById('syncDisconnectRow');
+      const phone = getLinkedPhone();
+      const meta = getSyncMeta();
+
+      if (pill) pill.textContent = statusText || (phone ? (navigator.onLine ? 'Synced' : 'Offline') : 'Sync');
+      if (btn) {
+        btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 border ' + (
+          tone === 'syncing' ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' :
+          tone === 'offline' ? 'bg-slate-800 text-slate-400 border-slate-700' :
+          phone ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/30' :
+          'bg-slate-800 hover:bg-slate-700 text-indigo-300 border-slate-700'
+        );
+      }
+      if (mPhone) mPhone.textContent = phone ? '+' + phone : 'নেই';
+      if (mStatus) mStatus.textContent = !phone ? 'লোকাল মোড (অফলাইন রেডি)' : (!navigator.onLine ? '📴 অফলাইন (লোকালি সেভড, অনলাইনে অটো-সিঙ্ক হবে)' : (statusText || '☁️ সিঙ্কড'));
+      if (mLast) mLast.textContent = meta.lastSyncedAt ? new Date(meta.lastSyncedAt).toLocaleString('bn-BD') : '—';
+      if (btnNow) btnNow.classList.toggle('hidden', !phone);
+      if (discRow) discRow.classList.toggle('hidden', !phone);
+    }
+
+    function mergeCardStates(localCards, cloudCards) {
+      const merged = Object.assign({}, cloudCards || {});
+      for (const [id, lc] of Object.entries(localCards || {})) {
+        const cc = merged[id];
+        if (!cc) {
+          merged[id] = lc;
+        } else {
+          // Keep whichever has higher reps, or newer due timestamp on tie
+          const lScore = (lc.reps || 0) * 1e12 + (lc.due || 0);
+          const cScore = (cc.reps || 0) * 1e12 + (cc.due || 0);
+          const pick = lScore >= cScore ? Object.assign({}, lc) : Object.assign({}, cc);
+          pick.flagged = Boolean(lc.flagged || cc.flagged);
+          merged[id] = pick;
+        }
+      }
+      return merged;
+    }
+
+    function scheduleCloudSync() {
+      const phone = getLinkedPhone();
+      const meta = getSyncMeta();
+      meta.pending = true;
+      meta.localUpdatedAt = Date.now();
+      saveSyncMeta(meta);
+      if (!phone) return;
+      if (!navigator.onLine) {
+        updateSyncUI('Offline', 'offline');
+        return;
+      }
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => pushCloudSync(false), 1200);
+    }
+
+    async function pushCloudSync(silent) {
+      const phone = getLinkedPhone();
+      if (!phone || !navigator.onLine || isSyncing) return;
+      isSyncing = true;
+      updateSyncUI('Syncing...', 'syncing');
+      try {
+        const updatedAt = Date.now();
+        state.updatedAt = updatedAt;
+        const res = await fetch('/api/sync', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ phone, state, tier: activeTier, updatedAt })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (data && data.mergedState && data.mergedState.cards) {
+          state.cards = mergeCardStates(state.cards, data.mergedState.cards);
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        }
+        saveSyncMeta({ pending: false, lastSyncedAt: Date.now(), localUpdatedAt: updatedAt });
+        updateSyncUI('Synced', 'ok');
+        if (!silent) showToast('☁️ ক্লাউড সিঙ্ক সম্পন্ন!');
+      } catch (e) {
+        updateSyncUI('Offline', 'offline');
+      } finally {
+        isSyncing = false;
+      }
+    }
+
+    async function pullAndMergeCloud(phone, showNotice) {
+      if (!phone || !navigator.onLine) {
+        updateSyncUI(phone ? 'Offline' : 'Sync', phone ? 'offline' : '');
+        return;
+      }
+      isSyncing = true;
+      updateSyncUI('Syncing...', 'syncing');
+      try {
+        const res = await fetch('/api/sync?phone=' + encodeURIComponent(phone), { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (data && data.found && data.state) {
+          state.cards = mergeCardStates(state.cards, data.state.cards || {});
+          if (data.state.stats) {
+            state.stats.total = Math.max(state.stats.total || 0, data.state.stats.total || 0);
+            state.stats.correct = Math.max(state.stats.correct || 0, data.state.stats.correct || 0);
+            if (data.state.stats.lastDate === state.stats.lastDate) {
+              state.stats.reviewedToday = Math.max(state.stats.reviewedToday || 0, data.state.stats.reviewedToday || 0);
+            }
+          }
+          if (data.tier && (data.tier === 2 || data.tier === 3)) {
+            activeTier = data.tier;
+            localStorage.setItem('zubair_anki_tier', String(activeTier));
+            applyTierFilter();
+          }
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+          renderPlan(); renderDecks(); renderMockMeta();
+        }
+        // Push merged state back so both devices match
+        isSyncing = false;
+        await pushCloudSync(true);
+        if (showNotice) showToast('☁️ ফোন নাম্বার সিঙ্ক চালু ও ডেটা মার্জ হয়েছে!');
+      } catch (e) {
+        isSyncing = false;
+        updateSyncUI('Offline', 'offline');
+      }
+    }
+
 
     function saveBakkhaCache() {
       try { localStorage.setItem(BAKKHA_KEY, JSON.stringify(bakkhaCache)); } catch (e) {}
@@ -1304,6 +1459,7 @@
         activeTier = activeTier === 2 ? 3 : 2;
         localStorage.setItem('zubair_anki_tier', String(activeTier));
         applyTierFilter();
+        scheduleCloudSync();
         renderPlan();
         renderDecks();
         renderMockMeta();
@@ -1312,7 +1468,102 @@
       document.getElementById('bootLoader').classList.add('hidden');
       document.getElementById('tab-plan').classList.remove('hidden');
       renderPlan();
+
+      // Wire Hybrid Sync UI & Offline Service Worker
+      const syncModal = document.getElementById('syncModal');
+      const syncInput = document.getElementById('syncPhoneInput');
+      const openSyncModal = () => {
+        syncInput.value = getLinkedPhone() ? '+' + getLinkedPhone() : '';
+        updateSyncUI();
+        syncModal.classList.remove('hidden');
+      };
+      document.getElementById('btnOpenSync')?.addEventListener('click', openSyncModal);
+      document.getElementById('btnCloseSyncModal')?.addEventListener('click', () => syncModal.classList.add('hidden'));
+      document.getElementById('btnSkipSync')?.addEventListener('click', () => {
+        const meta = getSyncMeta(); meta.dismissed = true; saveSyncMeta(meta);
+        syncModal.classList.add('hidden');
+      });
+      document.getElementById('btnSaveSyncPhone')?.addEventListener('click', async () => {
+        const norm = normalizePhone(syncInput.value);
+        if (!norm) { showToast('সঠিক মোবাইল নাম্বার দিন (যেমন: 017XXXXXXXX)'); return; }
+        localStorage.setItem(SYNC_PHONE_KEY, norm);
+        const meta = getSyncMeta(); meta.dismissed = true; saveSyncMeta(meta);
+        syncModal.classList.add('hidden');
+        await pullAndMergeCloud(norm, true);
+      });
+      document.getElementById('btnSyncNow')?.addEventListener('click', async () => {
+        const p = getLinkedPhone();
+        if (p) await pullAndMergeCloud(p, true);
+      });
+      document.getElementById('btnDisconnectSync')?.addEventListener('click', () => {
+        localStorage.removeItem(SYNC_PHONE_KEY);
+        updateSyncUI('Sync', '');
+        syncModal.classList.add('hidden');
+        showToast('নাম্বার আনলিঙ্ক হয়েছে (লোকাল প্রোগ্রেস নিরাপদ)');
+      });
+
+      window.addEventListener('online', () => {
+        const p = getLinkedPhone();
+        if (p) pullAndMergeCloud(p, false);
+        else updateSyncUI('Sync', '');
+      });
+      window.addEventListener('offline', () => updateSyncUI('Offline', 'offline'));
+
+      const existingPhone = getLinkedPhone();
+      updateSyncUI();
+      if (existingPhone) {
+        pullAndMergeCloud(existingPhone, false);
+      } else if (!getSyncMeta().dismissed) {
+        setTimeout(() => { if (!getLinkedPhone()) openSyncModal(); }, 900);
+      }
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      }
     })();
   </script>
+
+  <!-- Hybrid Offline/Online Phone Sync Modal -->
+  <div id="syncModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700 p-5 space-y-4 shadow-2xl">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="text-base font-bold text-white flex items-center gap-2">☁️ ফোন নাম্বার হাইব্রিড সিঙ্ক</h3>
+          <p class="text-xs text-slate-400 mt-0.5">অফলাইনে সব প্রোগ্রেস ফোনে সেভ থাকবে, আর অনলাইনে এলেই Cloudflare KV-তে অটো-সিঙ্ক হবে।</p>
+        </div>
+        <button type="button" id="btnCloseSyncModal" class="text-slate-400 hover:text-white text-lg leading-none px-1">&times;</button>
+      </div>
+
+      <div id="syncStatusBox" class="rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs space-y-1">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-400">স্ট্যাটাস:</span>
+          <span id="syncModalStatus" class="font-bold text-emerald-400">লোকাল (অফলাইন রেডি)</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-slate-400">লিঙ্কড নাম্বার:</span>
+          <span id="syncModalPhone" class="font-mono text-slate-200">নেই</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-slate-400">সর্বশেষ সিঙ্ক:</span>
+          <span id="syncModalLastTime" class="text-slate-300">—</span>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <label class="block text-xs font-semibold text-slate-300" for="syncPhoneInput">মোবাইল নাম্বার দিন (বাংলাদেশ বা আন্তর্জাতিক)</label>
+        <input id="syncPhoneInput" type="tel" inputmode="tel" placeholder="যেমন: 017XXXXXXXX বা ০১৭..." class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+        <p class="text-[11px] text-slate-400">অন্য ডিভাইসে একই নাম্বার দিলে আপনার সব রিভিউ, মাস্টার্ড কার্ড ও ভুল ব্যাংক সাথে সাথে চলে আসবে।</p>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button type="button" id="btnSaveSyncPhone" class="flex-1 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow">☁️ লিঙ্ক ও সিঙ্ক করুন</button>
+        <button type="button" id="btnSyncNow" class="hidden px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">🔄 এখনই সিঙ্ক</button>
+        <button type="button" id="btnSkipSync" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300">পরে করবো (অফলাইন)</button>
+      </div>
+      <div id="syncDisconnectRow" class="hidden pt-1 border-t border-slate-800 flex justify-end">
+        <button type="button" id="btnDisconnectSync" class="text-[11px] text-rose-400 hover:text-rose-300 underline">নাম্বার আনলিঙ্ক করুন (লোকাল প্রোগ্রেস থাকবে)</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>
