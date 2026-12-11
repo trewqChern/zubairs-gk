@@ -349,7 +349,7 @@
 
     <footer class="mt-10 pt-4 border-t border-slate-800/50 flex flex-col items-center gap-2 text-[11px] text-slate-500 select-none">
       <div class="flex flex-wrap items-center justify-center gap-3">
-        <span id="tierStatusLabel">DU-B 3-Tier v10 • Tier 1+2 সক্রিয়</span>
+        <span id="tierStatusLabel">DU-B 3-Tier v11 • Tier 1+2 সক্রিয়</span>
         <button type="button" id="btnOpenDeletedModal" class="hidden px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 font-semibold transition">🗑️ বাদ দেওয়া কার্ড (<span id="deletedCountFooter">0</span>)</button>
       </div>
     </footer>
@@ -431,16 +431,63 @@
       }
     }
 
-    function applyTierFilter() {
+    function applyTierFilter(resetSession = false) {
+      const prevCards = CARDS;
+      const hasSession = typeof session !== 'undefined' && session;
+      const curCid = (!resetSession && hasSession && session.currentCardIdx !== null && prevCards[session.currentCardIdx])
+        ? prevCards[session.currentCardIdx][0] : null;
+      const prevQueueCids = (!resetSession && hasSession && Array.isArray(session.queue))
+        ? session.queue.map(i => prevCards[i] && prevCards[i][0]).filter(Boolean) : [];
+      const prevUndo = (!resetSession && hasSession && Array.isArray(session.undoStack))
+        ? session.undoStack.map(snap => ({
+            ...snap,
+            cid: snap.cid || (prevCards[snap.cIdx] && prevCards[snap.cIdx][0]) || null,
+            queueCids: Array.isArray(snap.queueSnapshot)
+              ? snap.queueSnapshot.map(i => prevCards[i] && prevCards[i][0]).filter(Boolean) : []
+          })) : [];
+
       CARDS = ALL_CARDS.filter(c => (c[10] || 2) <= activeTier && !isCardDeleted(c[0]));
       updateDeletedUI();
-      // Prevent stale index crashes if an active session or mock was running
-      if (typeof session !== 'undefined' && session) {
-        session.queue = [];
-        session.currentCardIdx = null;
-        session.undoStack = [];
+
+      if (hasSession) {
+        if (resetSession) {
+          session.queue = [];
+          session.currentCardIdx = null;
+          session.undoStack = [];
+          session.doneCount = 0;
+          session.totalInitial = 0;
+        } else {
+          const idToIdx = new Map();
+          for (let i = 0; i < CARDS.length; i++) idToIdx.set(CARDS[i][0], i);
+          session.currentCardIdx = (curCid && idToIdx.has(curCid)) ? idToIdx.get(curCid) : null;
+          const seenQ = new Set();
+          if (session.currentCardIdx !== null) seenQ.add(session.currentCardIdx);
+          const remappedQ = [];
+          for (const cid of prevQueueCids) {
+            const ni = idToIdx.get(cid);
+            if (ni !== undefined && !seenQ.has(ni)) {
+              seenQ.add(ni);
+              remappedQ.push(ni);
+            }
+          }
+          session.queue = remappedQ;
+          session.undoStack = prevUndo.reduce((acc, snap) => {
+            const ni = snap.cid ? idToIdx.get(snap.cid) : undefined;
+            if (snap.type === 'delete' || ni !== undefined) {
+              acc.push({
+                ...snap,
+                cIdx: ni !== undefined ? ni : -1,
+                queueSnapshot: snap.queueCids.map(c => idToIdx.get(c)).filter(x => x !== undefined)
+              });
+            }
+            return acc;
+          }, []);
+          const btnUndoEl = document.getElementById('btnUndo');
+          if (btnUndoEl) btnUndoEl.disabled = session.undoStack.length === 0;
+          if (typeof updateStudyQueueUI === 'function') updateStudyQueueUI();
+        }
       }
-      if (typeof mockSession !== 'undefined' && mockSession && mockSession.timer) {
+      if (resetSession && typeof mockSession !== 'undefined' && mockSession && mockSession.timer) {
         clearInterval(mockSession.timer);
         mockSession.timer = null;
         mockSession.cards = [];
@@ -457,7 +504,7 @@
         2: `⚡ Tier 1+2 টপ-৫০ (${CARDS.length.toLocaleString('en-US')} কার্ড)`,
         3: `🛡️ Tier 1+2+3 ফুল (${CARDS.length.toLocaleString('en-US')} কার্ড)`
       };
-      if (lbl) lbl.textContent = `DU-B v10 • ${tierNames[activeTier] || tierNames[2]}`;
+      if (lbl) lbl.textContent = `DU-B v11 • ${tierNames[activeTier] || tierNames[2]}`;
       if (badge) badge.textContent = tierNames[activeTier] || tierNames[2];
       document.querySelectorAll('.tier-btn').forEach(b => {
         const t = Number(b.dataset.tier);
@@ -859,20 +906,64 @@
           (active ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-800');
       });
       if (tabName !== 'study') {
-        CARDS = ALL_CARDS.filter(c => (c[10] || 2) <= activeTier && !isCardDeleted(c[0]));
-        updateDeletedUI();
+        applyTierFilter(false);
+      } else {
+        const doneVisible = !document.getElementById('studyDoneBox').classList.contains('hidden');
+        if (session.currentCardIdx === null && session.queue.length === 0 && !doneVisible) {
+          const nowT = Date.now();
+          const due = [], unseen = [], rest = [];
+          CARDS.forEach((c, i) => {
+            const m = state.cards[c[0]];
+            if (m && isDue(m, nowT)) due.push(i);
+            else if (!isCardSeen(m)) unseen.push(i);
+            else rest.push(i);
+          });
+          const autoPool = due.length ? due : (unseen.length ? interleaveStaticAndRecent(unseen) : interleaveStaticAndRecent(rest));
+          if (autoPool.length) {
+            startStudySession(due.length ? '⚡ Due রিভিউ স্প্রিন্ট' : '⚡ স্মার্ট স্টাডি স্প্রিন্ট', autoPool, { allowClusterBurst: true });
+            return;
+          }
+        } else if (session.currentCardIdx === null && session.queue.length > 0) {
+          loadNextCard();
+        } else {
+          updateStudyQueueUI();
+        }
       }
       if (tabName === 'plan') renderPlan();
       if (tabName === 'decks') renderDecks();
       if (tabName === 'mock') renderMockMeta();
     }
 
+    function updateStudyQueueUI() {
+      const el = document.getElementById('studyQueueInfo');
+      const bar = document.getElementById('studyProgressBar');
+      const hasCur = session.currentCardIdx !== null && Boolean(CARDS[session.currentCardIdx]) && !isCardDeleted(CARDS[session.currentCardIdx][0]);
+      const validRemaining = session.queue.filter(idx => CARDS[idx] && !isCardDeleted(CARDS[idx][0])).length;
+      const totalLeft = validRemaining + (hasCur ? 1 : 0);
+      if (el) {
+        el.textContent = totalLeft > 0 ? `বাকি: ${totalLeft} • সম্পন্ন: ${session.doneCount}` : 'সম্পন্ন!';
+      }
+      if (bar) {
+        const denom = session.doneCount + totalLeft;
+        const pct = denom > 0 ? Math.min(100, Math.round((session.doneCount / denom) * 100)) : (session.doneCount > 0 ? 100 : 0);
+        bar.style.width = pct + '%';
+      }
+    }
+
     function startStudySession(title, cardIndices, opts) {
-      if (!cardIndices.length) { showToast('এই ক্যাটাগরিতে কোনো কার্ড বাকি নেই!'); return; }
+      const seenIdx = new Set();
+      const cleanIndices = [];
+      for (const idx of cardIndices) {
+        if (!seenIdx.has(idx) && CARDS[idx] && !isCardDeleted(CARDS[idx][0])) {
+          seenIdx.add(idx);
+          cleanIndices.push(idx);
+        }
+      }
+      if (!cleanIndices.length) { showToast('এই ক্যাটাগরিতে কোনো কার্ড বাকি নেই!'); return; }
       session.title = title;
-      session.queue = [...cardIndices];
+      session.queue = cleanIndices;
       session.doneCount = 0;
-      session.totalInitial = cardIndices.length;
+      session.totalInitial = cleanIndices.length;
       session.allowClusterBurst = Boolean(opts && opts.allowClusterBurst);
       session.burstUsed = new Set();
       session.undoStack = [];
@@ -896,15 +987,13 @@
 
     function loadNextCard() {
       resetBakkhaUI();
-      while (session.queue.length && (!CARDS[session.queue[0]] || isCardDeleted(CARDS[session.queue[0]][0]))) {
-        session.queue.shift();
-      }
+      session.queue = session.queue.filter(idx => CARDS[idx] && !isCardDeleted(CARDS[idx][0]));
       if (!session.queue.length) {
+        session.currentCardIdx = null;
         document.getElementById('studyCardBox').classList.add('hidden');
         document.getElementById('studyDoneBox').classList.remove('hidden');
         document.getElementById('studyDoneSummary').textContent = `${session.title} — ${session.doneCount}টি কার্ড রিভিউ সম্পন্ন হয়েছে!`;
-        document.getElementById('studyProgressBar').style.width = '100%';
-        document.getElementById('studyQueueInfo').textContent = 'সম্পন্ন!';
+        updateStudyQueueUI();
         return;
       }
       const cIdx = session.queue.shift();
@@ -918,9 +1007,7 @@
       const deck = DECKS[c[1]];
 
       document.getElementById('studyModeBadge').textContent = session.title;
-      document.getElementById('studyQueueInfo').textContent = `বাকি: ${session.queue.length + 1} • সম্পন্ন: ${session.doneCount}`;
-      const pct = session.totalInitial ? Math.min(100, Math.round((session.doneCount / session.totalInitial) * 100)) : 0;
-      document.getElementById('studyProgressBar').style.width = pct + '%';
+      updateStudyQueueUI();
 
       document.getElementById('cardDeckTag').textContent = deck.name;
       document.getElementById('cardPageTag').textContent = `পৃ. ${c[2]}`;
@@ -1311,9 +1398,15 @@
       const cid = snap.cid || (CARDS[snap.cIdx] && CARDS[snap.cIdx][0]);
       if (snap.type === 'delete') {
         if (cid) state.deleted[cid] = -Date.now();
-        updateDeletedUI();
         saveState();
-        session.queue = [snap.cIdx, ...snap.queueSnapshot];
+        let restoredIdx = snap.cIdx;
+        if (restoredIdx < 0 || !CARDS[restoredIdx] || CARDS[restoredIdx][0] !== cid) {
+          applyTierFilter(false);
+          restoredIdx = CARDS.findIndex(c => c[0] === cid);
+        } else {
+          updateDeletedUI();
+        }
+        session.queue = (restoredIdx >= 0 ? [restoredIdx, ...snap.queueSnapshot] : [...snap.queueSnapshot]);
         session.doneCount = snap.doneCount;
         session.totalInitial = snap.totalInitial;
         document.getElementById('btnUndo').disabled = session.undoStack.length === 0;
@@ -1474,8 +1567,9 @@
         card.querySelector('.day-all-btn').addEventListener('click', () => {
           const nowT = Date.now();
           const dueFirst = dayIndices.filter(i => { const m = state.cards[CARDS[i][0]]; return m && isDue(m, nowT); });
-          const unseen = dayIndices.filter(i => !isCardSeen(state.cards[CARDS[i][0]]));
-          const rest = dayIndices.filter(i => { const m = state.cards[CARDS[i][0]]; return isCardSeen(m) && !isDue(m, nowT); });
+          const dueSet = new Set(dueFirst);
+          const unseen = dayIndices.filter(i => !dueSet.has(i) && !isCardSeen(state.cards[CARDS[i][0]]));
+          const rest = dayIndices.filter(i => !dueSet.has(i) && isCardSeen(state.cards[CARDS[i][0]]));
           startStudySession(`${dp.label}`, [...dueFirst, ...interleaveStaticAndRecent(unseen), ...interleaveStaticAndRecent(rest)], { allowClusterBurst: true });
         });
         card.querySelector('.day-past-btn').addEventListener('click', () => {
@@ -1556,8 +1650,9 @@
         card.querySelector('.deck-study-btn').addEventListener('click', () => {
           const nowT = Date.now();
           const dueFirst = indices.filter(i => { const m = state.cards[CARDS[i][0]]; return m && isDue(m, nowT); });
-          const unseen = indices.filter(i => !isCardSeen(state.cards[CARDS[i][0]]));
-          const rest = indices.filter(i => { const m = state.cards[CARDS[i][0]]; return isCardSeen(m) && !isDue(m, nowT); });
+          const dueSet = new Set(dueFirst);
+          const unseen = indices.filter(i => !dueSet.has(i) && !isCardSeen(state.cards[CARDS[i][0]]));
+          const rest = indices.filter(i => !dueSet.has(i) && isCardSeen(state.cards[CARDS[i][0]]));
           startStudySession(d.name, [...dueFirst, ...unseen, ...rest], { allowClusterBurst: true });
         });
         grid.appendChild(card);
@@ -1871,7 +1966,7 @@
           } else if (parsed && parsed.cards) {
             state = parsed;
           }
-          state.deleted = state.deleted || {}; applyTierFilter(); saveState(); saveBakkhaCache(); renderPlan(); renderDecks(); renderMockMeta(); e.target.value = "";
+          state.deleted = state.deleted || {}; applyTierFilter(true); saveState(); saveBakkhaCache(); renderPlan(); renderDecks(); renderMockMeta(); e.target.value = "";
           showToast('প্রোগ্রেস সফলভাবে রিস্টোর হয়েছে!');
         } catch (err) { showToast('সঠিক JSON ফাইল নয়!'); }
       };
@@ -1880,7 +1975,7 @@
     document.getElementById('btnOpenResetModal').addEventListener('click', () => document.getElementById('resetModal').classList.remove('hidden'));
     document.getElementById('btnCloseResetModal').addEventListener('click', () => document.getElementById('resetModal').classList.add('hidden'));
     document.getElementById('btnConfirmReset').addEventListener('click', () => {
-      state = { cards: {}, deleted: {}, stats: { reviewedToday: 0, lastDate: new Date().toISOString().slice(0,10), correct: 0, total: 0 }, updatedAt: Date.now() }; applyTierFilter();
+      state = { cards: {}, deleted: {}, stats: { reviewedToday: 0, lastDate: new Date().toISOString().slice(0,10), correct: 0, total: 0 }, updatedAt: Date.now() }; applyTierFilter(true);
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
       clearTimeout(syncTimer);
       pushCloudSync(true, true);
@@ -1991,7 +2086,7 @@
           if (nextTier === activeTier || ![1, 2, 3].includes(nextTier)) return;
           activeTier = nextTier;
           localStorage.setItem('zubair_anki_tier', String(activeTier));
-          applyTierFilter();
+          applyTierFilter(true);
           if (!document.getElementById('tab-study').classList.contains('hidden')) switchTab('plan');
           scheduleCloudSync();
           renderPlan();
