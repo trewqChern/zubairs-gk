@@ -137,7 +137,7 @@
         </div>
         <div class="flex items-center gap-1.5">
           <label class="inline-flex items-center gap-1 text-[11px] text-amber-300 mr-1.5 cursor-pointer" title="রিভিউ কার্ডে অপশন আগে লুকানো থাকবে">
-            <input type="checkbox" id="chkBlindRecall" checked class="rounded border-slate-600 bg-slate-800 text-amber-500" />
+            <input type="checkbox" id="chkBlindRecall" class="rounded border-slate-600 bg-slate-800 text-amber-500" />
             <span>👁️ ব্লাইন্ড রিকল</span>
           </label>
           <label class="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-slate-400 mr-2 cursor-pointer">
@@ -207,19 +207,19 @@
           <div class="grid grid-cols-4 gap-2 pt-1">
             <button type="button" data-rate="1" class="rate-btn flex flex-col items-center py-2 px-1 rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300">
               <span class="text-xs sm:text-sm font-bold">Again (1)</span>
-              <span class="text-[10px] opacity-80">+৪ কার্ড পর</span>
+              <span id="rateSub1" class="text-[10px] opacity-85">+৪ কার্ড পর</span>
             </button>
             <button type="button" data-rate="2" class="rate-btn flex flex-col items-center py-2 px-1 rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300">
               <span class="text-xs sm:text-sm font-bold">Hard (2)</span>
-              <span class="text-[10px] opacity-80">৪ ঘণ্টা</span>
+              <span id="rateSub2" class="text-[10px] opacity-85">৬ ঘণ্টা</span>
             </button>
             <button type="button" data-rate="3" class="rate-btn flex flex-col items-center py-2 px-1 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300">
               <span class="text-xs sm:text-sm font-bold">Good (3)</span>
-              <span class="text-[10px] opacity-80">১ দিন</span>
+              <span id="rateSub3" class="text-[10px] opacity-85">১ দিন</span>
             </button>
             <button type="button" data-rate="4" class="rate-btn flex flex-col items-center py-2 px-1 rounded-xl border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 text-sky-300">
               <span class="text-xs sm:text-sm font-bold">Easy (4)</span>
-              <span class="text-[10px] opacity-80">২ দিন</span>
+              <span id="rateSub4" class="text-[10px] opacity-85">২ দিন</span>
             </button>
           </div>
           <p class="text-[11px] text-slate-400 text-center">কীবোর্ড: <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">1-4</kbd> অপশন/রেটিং • <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">Space</kbd> স্মার্ট নেক্সট • <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">B</kbd> ব্যাখ্যা ও ছবি</p>
@@ -508,10 +508,17 @@
         if (!cc) {
           merged[id] = lc;
         } else {
-          // Keep whichever has higher reps, or newer due timestamp on tie
-          const lScore = (lc.reps || 0) * 1e12 + (lc.due || 0);
-          const cScore = (cc.reps || 0) * 1e12 + (cc.due || 0);
-          const pick = lScore >= cScore ? Object.assign({}, lc) : Object.assign({}, cc);
+          // Newest review timestamp always wins so Again lapses are never erased by stale cloud reps
+          const lRev = lc.lastReview || 0;
+          const cRev = cc.lastReview || 0;
+          let pick;
+          if (lRev > 0 || cRev > 0) {
+            pick = lRev >= cRev ? Object.assign({}, lc) : Object.assign({}, cc);
+          } else {
+            const lScore = (lc.reps || 0) * 1e12 + (lc.due || 0);
+            const cScore = (cc.reps || 0) * 1e12 + (cc.due || 0);
+            pick = lScore >= cScore ? Object.assign({}, lc) : Object.assign({}, cc);
+          }
           pick.flagged = Boolean(lc.flagged || cc.flagged);
           merged[id] = pick;
         }
@@ -644,20 +651,25 @@
       return Math.pow(1 + daysToExam / (9 * s), -1);
     }
 
+    function isCardSeen(mem) {
+      return Boolean(mem && (mem.reps > 0 || (mem.lapses || 0) > 0 || (mem.lastReview || 0) > 0));
+    }
+
     function examRiskScore(c, mem, now) {
       const w = getCardWeight(c);
-      if (mem.reps === 0 && !mem.lastWrong) return w * 0.65;
+      if (!isCardSeen(mem)) return w * 0.55;
       const r = predictExamRecall(mem, now);
-      const lapseBoost = (mem.lastWrong ? 0.35 : 0) + Math.min(0.4, (mem.lapses || 0) * 0.15);
-      return w * (1 - r + lapseBoost);
+      const wrongBoost = mem.lastWrong ? 1.5 : 0;
+      const dueBoost = isDue(mem, now) ? 0.8 : 0;
+      const lapseBoost = Math.min(0.6, (mem.lapses || 0) * 0.2);
+      return w * (1 - r) + wrongBoost + dueBoost + lapseBoost;
     }
 
     function computeNextSchedule(mem, rating, now, elapsedSec) {
       const next = { ...mem };
       const curS = next.s || Math.max(0.25, next.intervalDays || 0.25);
-      let curD = next.d || 5;
+      const curD = next.d || 5;
       const isNewInstant = (mem.reps === 0 && !mem.lastWrong && elapsedSec > 0 && elapsedSec < 2.5 && rating === 4);
-      const isSlowGuess = (elapsedSec > 7.0 && rating >= 3);
 
       next.lastReview = now;
       if (rating === 1) {
@@ -665,31 +677,42 @@
         next.s = 0.25; next.d = Math.min(10, curD + 1.5);
         next.ease = Math.max(1.3, (next.ease || 2.5) - 0.2);
         next.due = now; next.lapses = (next.lapses || 0) + 1; next.lastWrong = true;
-      } else if (rating === 2 || isSlowGuess) {
-        // Hard or >7s Lucky-Guess Cap: verify in 6h
-        next.reps = Math.max(1, next.reps + 1);
-        next.s = Math.max(0.4, curS * 1.15);
+      } else if (rating === 2) {
+        // Hard: verify in 6h; never inflate stability on Hard
+        next.reps = Math.max(1, mem.reps);
+        next.s = mem.reps === 0 ? 0.5 : Math.max(0.35, curS * 0.85);
         next.d = Math.min(10, curD + 0.5);
         next.intervalDays = 0.25;
         next.due = Math.min(EXAM_END_MS, now + 0.25 * DAY_MS);
         next.lastWrong = false;
       } else if (rating === 3) {
-        next.reps = next.reps + 1;
-        next.s = next.reps === 1 ? 1.5 : Math.min(7, curS * 2.1);
+        // Good: 1d on first pass, then 2-4d based on stability
+        next.reps = mem.reps + 1;
+        if (next.reps === 1) {
+          next.s = 1.0;
+          next.intervalDays = 1;
+        } else {
+          next.s = Math.min(7, Math.max(2, curS * 2.1));
+          next.intervalDays = Math.min(4, Math.max(2, Math.round(next.s)));
+        }
         next.d = Math.max(1, curD - 0.3);
-        next.intervalDays = Math.min(4, Math.max(1, Math.round(next.s)));
         next.due = Math.min(EXAM_END_MS, now + next.intervalDays * DAY_MS);
         next.lastWrong = false;
       } else {
-        // Easy (4) — with <2.5s Instant Retire for new cold-known cards
+        // Easy (4) — <2.5s Instant Retire for cold-known new cards, else 2d -> 3-6d
         if (isNewInstant) {
           next.reps = 2; next.s = 12; next.d = 1; next.intervalDays = 8;
           next.due = EXAM_END_MS;
         } else {
-          next.reps = next.reps + 1;
-          next.s = next.reps === 1 ? 3.0 : Math.min(12, curS * 2.7);
+          next.reps = mem.reps + 1;
+          if (next.reps === 1) {
+            next.s = 2.5;
+            next.intervalDays = 2;
+          } else {
+            next.s = Math.min(12, Math.max(3, curS * 2.6));
+            next.intervalDays = Math.min(6, Math.max(3, Math.round(next.s)));
+          }
           next.d = Math.max(1, curD - 0.8);
-          next.intervalDays = Math.min(6, Math.max(2, Math.round(next.s)));
           next.due = Math.min(EXAM_END_MS, now + next.intervalDays * DAY_MS);
         }
         next.lastWrong = false;
@@ -697,10 +720,24 @@
       return next;
     }
 
+    function formatIntervalPreview(mem, rating, now, elapsedSec) {
+      if (rating === 1) return '+৪ কার্ড পর';
+      const sim = computeNextSchedule(mem, rating, now, elapsedSec);
+      if (rating === 4 && mem.reps === 0 && !mem.lastWrong && elapsedSec > 0 && elapsedSec < 2.5) {
+        return '⚡ Mastered';
+      }
+      if (sim.due >= EXAM_END_MS) return '১৮ ডিসে (Exam)';
+      const hrs = Math.round((sim.due - now) / 3600000);
+      if (hrs < 24) return `${hrs} ঘণ্টা`;
+      const days = Math.max(1, Math.round(hrs / 24));
+      return `${days} দিন`;
+    }
+
     let session = {
       title: '', queue: [], doneCount: 0, totalInitial: 0,
       currentCardIdx: null, optOrder: [0, 1, 2, 3], answered: false,
-      pickedOpt: -1, cardStartTime: 0, lastElapsedSec: 0, lastWrongOptText: '', blindRevealed: true, suggestedRate: 3, undoStack: []
+      pickedOpt: -1, cardStartTime: 0, lastElapsedSec: 0, lastWrongOptText: '', lastWasCorrect: false,
+      blindRevealed: true, suggestedRate: 3, allowClusterBurst: false, burstUsed: new Set(), undoStack: []
     };
 
     function switchTab(tabName) {
@@ -716,12 +753,14 @@
       if (tabName === 'mock') renderMockMeta();
     }
 
-    function startStudySession(title, cardIndices) {
+    function startStudySession(title, cardIndices, opts) {
       if (!cardIndices.length) { showToast('এই ক্যাটাগরিতে কোনো কার্ড বাকি নেই!'); return; }
       session.title = title;
       session.queue = [...cardIndices];
       session.doneCount = 0;
       session.totalInitial = cardIndices.length;
+      session.allowClusterBurst = Boolean(opts && opts.allowClusterBurst);
+      session.burstUsed = new Set();
       session.undoStack = [];
       document.getElementById('btnUndo').disabled = true;
       document.getElementById('studyDoneBox').classList.add('hidden');
@@ -821,7 +860,7 @@
       document.getElementById('ankiRatingBox').classList.add('hidden');
       session.lastElapsedSec = 0;
       session.lastWrongOptText = '';
-      const shouldBlur = document.getElementById('chkBlindRecall')?.checked && (mem.reps >= 1 || (mem.lapses || 0) >= 1);
+      const shouldBlur = document.getElementById('chkBlindRecall')?.checked && mem.reps >= 1 && !mem.lastWrong;
       session.blindRevealed = !shouldBlur;
       const blindOv = document.getElementById('blindOverlay');
       if (shouldBlur) {
@@ -861,16 +900,22 @@
       });
 
       session.lastElapsedSec = elapsedSec;
+      session.lastWasCorrect = isCorrect;
       session.lastWrongOptText = isCorrect ? '' : c[4][origPicked];
       const prevMem = getCardMem(c[0]);
+      const nowPreview = Date.now();
+      [1, 2, 3, 4].forEach(r => {
+        const subEl = document.getElementById('rateSub' + r);
+        if (subEl) subEl.textContent = formatIntervalPreview(prevMem, r, nowPreview, elapsedSec);
+      });
       const fb = document.getElementById('answerFeedbackMsg');
       if (isCorrect) {
         if (prevMem.reps === 0 && !prevMem.lastWrong && elapsedSec < 2.5) {
-          fb.textContent = `⚡ ${elapsedSec.toFixed(1)}s ইনস্ট্যান্ট রিকল! Space চাপলেই সরাসরি Mastered হয়ে যাবে`;
+          fb.textContent = `⚡ ${elapsedSec.toFixed(1)}s ইনস্ট্যান্ট রিকল! Space বা Easy (4) চাপলে সরাসরি Mastered হবে`;
           fb.className = 'text-xs sm:text-sm font-semibold text-sky-400';
           session.suggestedRate = 4;
         } else if (elapsedSec > 7.0) {
-          fb.textContent = `⏳ সঠিক, তবে ধীর (${elapsedSec.toFixed(1)}s) — অনুমান হতে পারে, ৬ ঘণ্টায় আবার ভেরিফাই হবে`;
+          fb.textContent = `⏳ সঠিক, তবে ধীর (${elapsedSec.toFixed(1)}s) — Space দিলে Hard (৬ ঘণ্টা), চাইলে নিজে Good/Easy দিতে পারেন`;
           fb.className = 'text-xs sm:text-sm font-semibold text-amber-400';
           session.suggestedRate = 2;
         } else {
@@ -879,7 +924,7 @@
           session.suggestedRate = elapsedSec <= 4.0 ? 4 : 3;
         }
       } else {
-        fb.textContent = `❌ ভুল হয়েছে! সঠিক: ${c[4][c[5]]} — "Again" দিলে কনফিউশন টুইনসহ ৪ কার্ড পর ফিরবে`;
+        fb.textContent = `❌ ভুল হয়েছে! সঠিক: ${c[4][c[5]]} — Space বা Again (1) দিলে ৪ কার্ড পর আবার আসবে`;
         fb.className = 'text-xs sm:text-sm font-semibold text-rose-400';
         session.suggestedRate = 1;
       }
@@ -1083,7 +1128,14 @@
       const prevMem = getCardMem(id);
       const now = Date.now();
 
-      session.undoStack.push({ cIdx, prevMem: { ...prevMem }, queueSnapshot: [...session.queue], doneCount: session.doneCount });
+      session.undoStack.push({
+        cIdx,
+        prevMem: { ...prevMem },
+        queueSnapshot: [...session.queue],
+        doneCount: session.doneCount,
+        totalInitial: session.totalInitial,
+        wasCorrect: session.lastWasCorrect
+      });
       document.getElementById('btnUndo').disabled = false;
 
       const nextMem = computeNextSchedule(prevMem, rating, now, session.lastElapsedSec || 0);
@@ -1102,22 +1154,25 @@
       if (rating === 1) {
         const insertAt = Math.min(4, session.queue.length);
         session.queue.splice(insertAt, 0, cIdx);
-        // Confusion-Cluster Burst: inject up to 2 nearby sibling cards from same deck/page
-        const curCard = CARDS[cIdx];
-        const inQ = new Set(session.queue);
-        const siblings = [];
-        for (let idx = 0; idx < CARDS.length; idx++) {
-          if (idx === cIdx || inQ.has(idx)) continue;
-          const sc = CARDS[idx];
-          if (sc[1] === curCard[1] && Math.abs((sc[2] || 0) - (curCard[2] || 0)) <= 3) {
-            const sm = getCardMem(sc[0]);
-            if (!isMastered(sm)) siblings.push(idx);
-            if (siblings.length >= 2) break;
+        // Controlled Confusion-Cluster Burst: at most 1 nearby sibling, only in Day/Deck sessions, once per card
+        if (session.allowClusterBurst && !session.burstUsed.has(cIdx)) {
+          session.burstUsed.add(cIdx);
+          const curCard = CARDS[cIdx];
+          const inQ = new Set(session.queue);
+          for (let idx = 0; idx < CARDS.length; idx++) {
+            if (idx === cIdx || inQ.has(idx)) continue;
+            const sc = CARDS[idx];
+            if (sc[1] === curCard[1] && Math.abs((sc[2] || 0) - (curCard[2] || 0)) <= 3) {
+              const sm = getCardMem(sc[0]);
+              if (!isMastered(sm)) {
+                session.queue.splice(Math.min(insertAt + 1, session.queue.length), 0, idx);
+                session.totalInitial += 1;
+                showToast('🔗 কনফিউশন টুইন: কাছাকাছি ১টি প্রশ্ন কিউতে যোগ হয়েছে');
+                break;
+              }
+            }
           }
         }
-        siblings.forEach((sIdx, k) => {
-          session.queue.splice(Math.min(insertAt + 1 + k, session.queue.length), 0, sIdx);
-        });
       } else {
         session.doneCount += 1;
       }
@@ -1127,10 +1182,19 @@
     function undoLastCard() {
       if (!session.undoStack.length) return;
       const snap = session.undoStack.pop();
-      state.cards[CARDS[snap.cIdx][0]] = snap.prevMem;
+      const cid = CARDS[snap.cIdx][0];
+      if (snap.prevMem.reps === 0 && !snap.prevMem.lastWrong && !(snap.prevMem.lapses > 0) && !snap.prevMem.flagged && !snap.prevMem.lastReview) {
+        delete state.cards[cid];
+      } else {
+        state.cards[cid] = snap.prevMem;
+      }
+      if (state.stats.total > 0) state.stats.total -= 1;
+      if (snap.wasCorrect && state.stats.correct > 0) state.stats.correct -= 1;
+      if (state.stats.reviewedToday > 0) state.stats.reviewedToday -= 1;
       saveState();
       session.queue = [snap.cIdx, ...snap.queueSnapshot];
       session.doneCount = snap.doneCount;
+      session.totalInitial = snap.totalInitial;
       document.getElementById('btnUndo').disabled = session.undoStack.length === 0;
       loadNextCard();
       showToast('পূর্বের কার্ডে ফিরে যাওয়া হয়েছে');
@@ -1186,7 +1250,7 @@
           if (deckIds.has(c[1])) {
             dayIndices.push(idx);
             if (c[7]) pastN++;
-            if (state.cards[c[0]] && state.cards[c[0]].reps > 0) seen++;
+            if (isCardSeen(state.cards[c[0]])) seen++;
           }
         });
         const pct = dayIndices.length ? Math.round((seen / dayIndices.length) * 100) : 0;
@@ -1210,12 +1274,14 @@
           </div>
         `;
         card.querySelector('.day-all-btn').addEventListener('click', () => {
-          const unseenFirst = dayIndices.filter(i => !state.cards[CARDS[i][0]] || state.cards[CARDS[i][0]].reps === 0);
-          const rest = dayIndices.filter(i => state.cards[CARDS[i][0]] && state.cards[CARDS[i][0]].reps > 0);
-          startStudySession(`${dp.label}`, [...interleaveStaticAndRecent(unseenFirst), ...interleaveStaticAndRecent(rest)]);
+          const nowT = Date.now();
+          const dueFirst = dayIndices.filter(i => { const m = state.cards[CARDS[i][0]]; return m && isDue(m, nowT); });
+          const unseen = dayIndices.filter(i => !isCardSeen(state.cards[CARDS[i][0]]));
+          const rest = dayIndices.filter(i => { const m = state.cards[CARDS[i][0]]; return isCardSeen(m) && !isDue(m, nowT); });
+          startStudySession(`${dp.label}`, [...dueFirst, ...interleaveStaticAndRecent(unseen), ...interleaveStaticAndRecent(rest)], { allowClusterBurst: true });
         });
         card.querySelector('.day-past-btn').addEventListener('click', () => {
-          startStudySession(`${dp.label} (পরীক্ষায় আসা + সাম্প্রতিক)`, interleaveStaticAndRecent(dayIndices.filter(i => CARDS[i][7])));
+          startStudySession(`${dp.label} (পরীক্ষায় আসা + সাম্প্রতিক)`, interleaveStaticAndRecent(dayIndices.filter(i => CARDS[i][7])), { allowClusterBurst: true });
         });
         grid.appendChild(card);
       });
@@ -1268,7 +1334,7 @@
           if (c[1] === d.id) {
             if (!pastOnly || c[7]) indices.push(idx);
             if (c[7]) pastN++;
-            if (state.cards[c[0]] && state.cards[c[0]].reps > 0 && (!pastOnly || c[7])) seen++;
+            if (isCardSeen(state.cards[c[0]]) && (!pastOnly || c[7])) seen++;
           }
         });
         const pct = indices.length ? Math.round((seen / indices.length) * 100) : 0;
@@ -1289,9 +1355,11 @@
           </div>
         `;
         card.querySelector('.deck-study-btn').addEventListener('click', () => {
-          const unseen = indices.filter(i => !state.cards[CARDS[i][0]] || state.cards[CARDS[i][0]].reps === 0);
-          const rest = indices.filter(i => state.cards[CARDS[i][0]] && state.cards[CARDS[i][0]].reps > 0);
-          startStudySession(d.name, [...unseen, ...rest]);
+          const nowT = Date.now();
+          const dueFirst = indices.filter(i => { const m = state.cards[CARDS[i][0]]; return m && isDue(m, nowT); });
+          const unseen = indices.filter(i => !isCardSeen(state.cards[CARDS[i][0]]));
+          const rest = indices.filter(i => { const m = state.cards[CARDS[i][0]]; return isCardSeen(m) && !isDue(m, nowT); });
+          startStudySession(d.name, [...dueFirst, ...unseen, ...rest], { allowClusterBurst: true });
         });
         grid.appendChild(card);
       });
@@ -1395,7 +1463,7 @@
         else if (pick === c[5]) right++;
         else {
           wrong++;
-          state.cards[c[0]] = computeNextSchedule(getCardMem(c[0]), 1, now);
+          const mNext = computeNextSchedule(getCardMem(c[0]), 1, now, 0); mNext.lastWrongOpt = c[4][pick] || ""; state.cards[c[0]] = mNext;
           reviewHtml += `<div class="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/25 text-xs space-y-1">
             <div class="font-bold text-white">${qNum + 1}. ${escapeHtml(c[3])}</div>
             <div class="text-rose-300">আপনার উত্তর: ${escapeHtml(c[4][pick])} • <span class="text-emerald-300 font-bold">সঠিক: ${escapeHtml(c[4][c[5]])}</span></div>
@@ -1460,6 +1528,14 @@
       document.getElementById('blindOverlay')?.classList.add('hidden');
     }
     document.getElementById('btnRevealBlind')?.addEventListener('click', revealBlindOptions);
+    const blindChk = document.getElementById('chkBlindRecall');
+    if (blindChk) {
+      try { blindChk.checked = localStorage.getItem('zubair_anki_blind') === '1'; } catch (e) {}
+      blindChk.addEventListener('change', () => {
+        try { localStorage.setItem('zubair_anki_blind', blindChk.checked ? '1' : '0'); } catch (e) {}
+        if (!blindChk.checked && !session.blindRevealed) revealBlindOptions();
+      });
+    }
     document.getElementById('btnStartPastExam').addEventListener('click', () => {
       const past = [];
       CARDS.forEach((c, i) => { if (c[7] && (!state.cards[c[0]] || state.cards[c[0]].reps === 0)) past.push(i); });
